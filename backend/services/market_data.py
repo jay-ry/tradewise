@@ -1,6 +1,7 @@
 import os
 import time
 import httpx
+import yfinance as yf
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -8,9 +9,11 @@ load_dotenv()
 TWELVE_DATA_KEY = os.getenv("TWELVE_DATA_API_KEY", "")
 BINANCE_BASE = "https://api.binance.com/api/v3"
 TWELVE_DATA_BASE = "https://api.twelvedata.com"
-CACHE_TTL = 60  # seconds — matches 60s poll interval so each poll hits cache
+CACHE_TTL = 30  # seconds — 30s TTL prevents rate-limit bursts during frequent polling
 
-_cache: dict[str, dict] = {}
+# Module-level cache: { cache_key_string: (timestamp_float, data) }
+# Lives for the lifetime of the uvicorn process. Single-process dev server — no race conditions.
+_price_cache: dict[str, tuple[float, object]] = {}
 
 # CoinGecko coin ID → Binance USDT pair
 COIN_TO_BINANCE: dict[str, str] = {
@@ -31,15 +34,38 @@ COIN_DISPLAY_SYMBOLS: dict[str, str] = {
 }
 
 
+def _cache_key(market: str, symbols: list[str]) -> str:
+    """Deterministic key: sort symbols so order doesn't create duplicate entries."""
+    return f"{market}:{','.join(sorted(symbols))}"
+
+
+def _get_cached(market: str, symbols: list[str]):
+    """Return cached data if fresh (< CACHE_TTL seconds old), else return None."""
+    key = _cache_key(market, symbols)
+    if key in _price_cache:
+        ts, data = _price_cache[key]
+        if time.time() - ts < CACHE_TTL:
+            return data
+    return None
+
+
+def _set_cache(market: str, symbols: list[str], data) -> None:
+    key = _cache_key(market, symbols)
+    _price_cache[key] = (time.time(), data)
+
+
+# Legacy helpers kept for internal use (use _get_cached/_set_cache externally)
 def _cache_get(key: str):
-    entry = _cache.get(key)
-    if entry and time.time() < entry["expires_at"]:
-        return entry["data"]
+    entry = _price_cache.get(key)
+    if entry:
+        ts, data = entry
+        if time.time() - ts < CACHE_TTL:
+            return data
     return None
 
 
 def _cache_set(key: str, data) -> None:
-    _cache[key] = {"data": data, "expires_at": time.time() + CACHE_TTL}
+    _price_cache[key] = (time.time(), data)
 
 
 def get_stock_price(symbol: str) -> float:
@@ -71,8 +97,7 @@ def get_stock_prices(symbols: list[str]) -> list[dict]:
     Invalid/delisted symbols are silently skipped.
     Results are cached for CACHE_TTL seconds.
     """
-    cache_key = "stocks:" + ",".join(sorted(symbols))
-    cached = _cache_get(cache_key)
+    cached = _get_cached("stocks", symbols)
     if cached is not None:
         return cached
 
@@ -95,12 +120,10 @@ def get_stock_prices(symbols: list[str]) -> list[dict]:
             continue
         except Exception as e:
             import logging
-            logging.warning("Binance fetch failed for %s: %s", coin_id, e)
+            logging.warning("yfinance fetch failed for %s: %s", symbol, e)
             continue
 
-    attempted = any(coin_id in COIN_TO_BINANCE for coin_id in coin_ids)
-    if results or not attempted:
-        _cache_set(cache_key, results)
+    _set_cache("stocks", symbols, results)
     return results
 
 
@@ -111,8 +134,7 @@ def get_crypto_prices(coin_ids: list[str]) -> list[dict]:
     Returns list of {symbol, display_symbol, price, change_pct}.
     Unknown coin IDs are skipped. Results cached for CACHE_TTL seconds.
     """
-    cache_key = "crypto:" + ",".join(sorted(coin_ids))
-    cached = _cache_get(cache_key)
+    cached = _get_cached("crypto", coin_ids)
     if cached is not None:
         return cached
 
@@ -135,8 +157,17 @@ def get_crypto_prices(coin_ids: list[str]) -> list[dict]:
                 "price": float(data["lastPrice"]),
                 "change_pct": round(float(data["priceChangePercent"]), 4),
             })
+        except httpx.HTTPStatusError as e:
+            if e.response is not None and e.response.status_code == 429:
+                # Rate limited — return last cached value if any, else empty list
+                key = _cache_key("crypto", coin_ids)
+                if key in _price_cache:
+                    _, stale_data = _price_cache[key]
+                    return stale_data
+                return []
+            continue
         except Exception:
             continue
 
-    _cache_set(cache_key, results)
+    _set_cache("crypto", coin_ids, results)
     return results
