@@ -14,17 +14,8 @@ interface PriceChartProps {
 export default function PriceChart({ data, symbol, isLoading }: PriceChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
-  if (isLoading) {
-    return (
-      <div className="rounded-lg border border-border p-4 space-y-2">
-        <Skeleton className="h-4 w-32" />
-        <Skeleton className="h-[280px] w-full" />
-      </div>
-    );
-  }
-
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (isLoading || !containerRef.current) return;
 
     const chart = createChart(containerRef.current, {
       layout: {
@@ -76,7 +67,16 @@ export default function PriceChart({ data, symbol, isLoading }: PriceChartProps)
       ro.disconnect();
       chart.remove();
     };
-  }, [data]); // Re-runs when data changes (i.e., when user selects a different asset)
+  }, [data, isLoading]); // Re-runs when data changes (i.e., when user selects a different asset)
+
+  if (isLoading) {
+    return (
+      <div className="rounded-lg border border-border p-4 space-y-2">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-[280px] w-full" />
+      </div>
+    );
+  }
 
   if (data.length === 0) {
     return (
