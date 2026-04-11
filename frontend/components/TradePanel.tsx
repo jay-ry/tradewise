@@ -63,8 +63,9 @@ export function TradePanel({ marketData, onTradeSuccess }: TradePanelProps) {
     try {
       const payload: TradePayload = {
         symbol,
+        asset_type: isCrypto ? 'crypto' : 'stocks',
         quantity: qty,
-        market: isCrypto ? 'crypto' : 'stocks',
+        price: selectedAsset?.price ?? 0,
       };
       const result = await executeTrade(action, payload);
       if (!result.ok) {

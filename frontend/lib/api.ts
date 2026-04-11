@@ -122,8 +122,9 @@ export async function getPLHistory(): Promise<PLPoint[]> {
 
 export interface TradePayload {
   symbol: string;
+  asset_type: 'stocks' | 'crypto';
   quantity: number;
-  market: 'stocks' | 'crypto';
+  price: number;
 }
 
 export interface TradeResult {
