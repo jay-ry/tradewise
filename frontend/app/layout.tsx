@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'TradeWise',
-  description: 'Paper trading simulator with live market data and AI mentor',
+  title: "TradeWise",
+  description: "Paper trading simulator with AI mentor",
 };
 
 export default function RootLayout({
