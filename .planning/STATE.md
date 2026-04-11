@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-02-PLAN.md (market data service + /market/stocks + /market/crypto)
-last_updated: "2026-04-11T05:24:09.646Z"
-last_activity: 2026-04-11
+stopped_at: Completed 02-03-PLAN.md (human verification — Phase 02 complete)
+last_updated: "2026-04-11T05:52:51.613Z"
+last_activity: 2026-04-11 -- Phase 03 execution started
 progress:
   total_phases: 7
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 24
-  completed_plans: 2
-  percent: 8
+  completed_plans: 5
+  percent: 21
 ---
 
 # Project State
@@ -21,24 +21,31 @@ progress:
 See: TRADEWISE_PLAN.md (the full spec)
 
 **Core value:** Paper trading simulator with real market data and AI mentor — no login, land and trade immediately.
-**Current focus:** Phase 1 — Backend Foundation + Live Market Data
+**Current focus:** Phase 03 — frontend-shell
 
 ## Current Position
 
-Phase: 1 of 7 (Backend Foundation + Live Market Data)
-Plan: 2 of 3 in current phase
-Status: Ready to execute
-Last activity: 2026-04-11
+Phase: 03 (frontend-shell) — EXECUTING
+Plan: 1 of 3
+Status: Executing Phase 03
+Last activity: 2026-04-11 -- Phase 03 execution started
 
-Progress: [██░░░░░░░░] 10%
+Progress: [███░░░░░░░] 21%
+
+## Completed Phases
+
+| Phase | Name | Plans | Completed |
+|-------|------|-------|-----------|
+| 01 | backend-foundation (partial — 01-03 skipped) | 2/3 | 2026-04-11 |
+| 02 | portfolio-trade-execution | 3/3 | 2026-04-11 |
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 1
-- Average duration: ~2 min
-- Total execution time: ~2 min
+- Total plans completed: 5
+- Average duration: ~10 min
+- Total execution time: ~20 min
 
 ## Accumulated Context
 
@@ -54,13 +61,17 @@ Progress: [██░░░░░░░░] 10%
 - INSERT OR IGNORE INTO portfolio (id=1) seeds starting state — idempotent across restarts
 - [Phase 01]: Sorted symbol list as cache key for deterministic cache hits regardless of call order
 - [Phase 01]: CoinGecko 429 returns empty list not exception — router returns 200 keeping frontend stable
+- [Phase 02]: DBDep = Annotated[sqlite3.Connection, Depends(get_db)] — all routers use this pattern
+- [Phase 02]: Atomic trades via `with conn:` block — all four table mutations in one transaction
+- [Phase 02]: get_stock_price/get_crypto_price singular adapters wrap batch functions for per-symbol lookup
+- [Phase 02]: Unrealized P&L computed at query time from live prices — never stored
 
 ### Blockers/Concerns
 
-None yet.
+None.
 
 ## Session Continuity
 
-Last session: 2026-04-11T05:24:09.643Z
-Stopped at: Completed 01-02-PLAN.md (market data service + /market/stocks + /market/crypto)
+Last session: 2026-04-11T07:00:00.000Z
+Stopped at: Completed 02-03-PLAN.md (human verification — Phase 02 complete)
 Resume file: None

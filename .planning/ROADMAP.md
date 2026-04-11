@@ -48,9 +48,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 02-01-PLAN.md — Pydantic schemas + trade execution service (buy/sell/P&L) + trades router + test scaffold
-- [ ] 02-02-PLAN.md — Portfolio service (live unrealized P&L, win rate) + GET /portfolio router
-- [ ] 02-03-PLAN.md — Human verification of full buy/sell/portfolio loop
+- [x] 02-01-PLAN.md — Pydantic schemas + trade execution service (buy/sell/P&L) + trades router + test scaffold
+- [x] 02-02-PLAN.md — Portfolio service (live unrealized P&L, win rate) + GET /portfolio router
+- [x] 02-03-PLAN.md — Human verification of full buy/sell/portfolio loop
 
 ### Phase 3: Frontend Shell
 **Goal**: Dashboard renders with real data from backend. Tabs switch instantly (both preloaded). Stat cards show live portfolio numbers.
@@ -64,8 +64,8 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 03-01-PLAN.md — shadcn init + forceMount patch on TabsContent + lib/api.ts typed helpers + root redirect
-- [ ] 03-02-PLAN.md — StatCards, StocksPanel, CryptoPanel components + dashboard page with tabs
+- [x] 03-01-PLAN.md — shadcn init + forceMount patch on TabsContent + lib/api.ts typed helpers + root redirect
+- [x] 03-02-PLAN.md — StatCards, StocksPanel, CryptoPanel components + dashboard page with tabs
 - [ ] 03-03-PLAN.md — Human verification checkpoint (live browser check of all 3 success criteria)
 
 ### Phase 4: Charts
