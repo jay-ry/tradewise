@@ -2,7 +2,7 @@
 
 ## Overview
 
-Build a paper trading simulator for Stocks and Crypto backed by live market data, with a built-in AI mentor. Seven phases progress from a live-data backend through trading logic, a React dashboard, charts, full trade loop, AI integration, and final polish. No login — users land on the dashboard and start trading immediately.
+Build a paper trading simulator for Stocks and Crypto backed by live market data, with a built-in AI mentor. Phases 1-7 build the core simulator; Phases 8-11 replace internal trade execution with real paper trading APIs (Alpaca for stocks, Binance Testnet for crypto) and add a one-env-var paper→live switch. No login — users land on the dashboard and start trading immediately.
 
 ## Phases
 
@@ -17,6 +17,10 @@ Build a paper trading simulator for Stocks and Crypto backed by live market data
 - [x] **Phase 5: Trade Panel + Full Trading Loop** - Buy/sell from UI, real-time portfolio refresh (completed 2026-04-11)
 - [ ] **Phase 6: AI Mentor** - Coach and Analyst modes powered by Gemini 2.0 Flash
 - [ ] **Phase 7: Polish & Edge Cases** - Skeletons, empty states, reset, rate limiting, defaults
+- [ ] **Phase 8: Broker Abstraction Layer** - BrokerClient ABC + AlpacaClient + BinanceClient + factory
+- [ ] **Phase 9: Trade Execution via External APIs** - Orders routed to Alpaca Paper / Binance Testnet
+- [ ] **Phase 10: Portfolio Sync from Broker APIs** - GET /portfolio reads live broker state
+- [ ] **Phase 11: Config, Switching & Frontend Update** - TRADING_MODE env var + frontend payload update
 
 ## Phase Details
 
@@ -112,9 +116,9 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
-- [ ] 06-01-PLAN.md — Backend: install google-genai, Pydantic models (MentorRequest/Response), ai_mentor service (Coach+Analyst prompts, graceful fallback), /ai/mentor router, pytest suite (4 tests)
-- [ ] 06-02-PLAN.md — Frontend: install tw-animate-css + shadcn toggle-group, AIBubble component (fixed panel, fade-in, no history), ModeToggle component, extend lib/api.ts with getMentorResponse
-- [ ] 06-03-PLAN.md — Frontend: dashboard/page.tsx with AI state (mode, aiResponse, aiLoading), ModeToggle in header, AIBubble wired, handleTradeComplete auto-trigger (coach mode), callMentorAnalyst on button
+- [x] 06-01-PLAN.md — Backend: install google-genai, Pydantic models (MentorRequest/Response), ai_mentor service (Coach+Analyst prompts, graceful fallback), /ai/mentor router, pytest suite (4 tests)
+- [x] 06-02-PLAN.md — Frontend: install tw-animate-css + shadcn toggle-group, AIBubble component (fixed panel, fade-in, no history), ModeToggle component, extend lib/api.ts with getMentorResponse
+- [x] 06-03-PLAN.md — Frontend: dashboard/page.tsx with AI state (mode, aiResponse, aiLoading), ModeToggle in header, AIBubble wired, handleTradeComplete auto-trigger (coach mode), callMentorAnalyst on button
 - [ ] 06-04-PLAN.md — Human verify checkpoint (end-to-end: coach auto-trigger, analyst button, toggle, fade-in, right panel)
 
 ### Phase 7: Polish & Edge Cases
@@ -135,6 +139,70 @@ Plans:
 - [ ] 07-03-PLAN.md — Frontend: ResetPortfolioButton (AlertDialog confirmation) + page title update + responsive two-column dashboard layout
 - [ ] 07-04-PLAN.md — Human verify checkpoint (all six Phase 7 success criteria + regression check)
 
+### Phase 8: Broker Abstraction Layer
+**Goal**: BrokerClient ABC, AlpacaClient, and BinanceClient all implemented, factory wired, and unit-tested — ready to replace local SQLite trade execution.
+**Depends on**: Phase 7
+**Requirements**: BROKER-01, BROKER-02, BROKER-03
+**Success Criteria** (what must be TRUE):
+  1. `services/brokers/` package exists with `base.py`, `alpaca_client.py`, `binance_client.py`, `factory.py`
+  2. `AlpacaClient.place_order()` submits a market order to Alpaca Paper and returns an `OrderFill`
+  3. `BinanceClient.place_order()` submits a MARKET order to Binance Testnet and returns an `OrderFill`
+  4. `get_broker("stocks")` returns AlpacaClient; `get_broker("crypto")` returns BinanceClient
+  5. Unit tests pass for both clients (mocked API responses)
+**Plans**: 3 plans
+Plans:
+- [ ] 08-01-PLAN.md — Install alpaca-py + python-binance; create services/brokers/ package; BrokerClient ABC + OrderFill/BrokerPortfolio types
+- [ ] 08-02-PLAN.md — AlpacaClient implementation (place_order + get_portfolio) + BinanceClient implementation (place_order + get_portfolio)
+- [ ] 08-03-PLAN.md — BrokerFactory + unit tests for both clients with mocked responses
+
+### Phase 9: Trade Execution via External APIs
+**Goal**: POST /trades/buy and POST /trades/sell route through real broker APIs. Actual fill prices come from the exchange. Local SQLite records fills for charting only.
+**Depends on**: Phase 8
+**Requirements**: BROKER-04, BROKER-05
+**Success Criteria** (what must be TRUE):
+  1. `BuyRequest` and `SellRequest` schemas no longer include a `price` field
+  2. `POST /trades/buy` places a real market order on Alpaca Paper (stocks) or Binance Testnet (crypto)
+  3. Fill price returned by the broker is used — not a frontend-supplied price
+  4. Completed fills are written to local `trades` SQLite table for P&L charting
+  5. Human can verify: place a buy via API and see the order appear in Alpaca Paper or Binance Testnet dashboard
+**Plans**: 3 plans
+Plans:
+- [ ] 09-01-PLAN.md — Update BuyRequest/SellRequest schemas (remove price field); update execute_buy/execute_sell to call get_broker() + place_order()
+- [ ] 09-02-PLAN.md — Write-through trade log: INSERT fill into SQLite trades table after each broker fill; update P&L snapshot logic
+- [ ] 09-03-PLAN.md — Human verify checkpoint: place stock buy on Alpaca Paper, place crypto buy on Binance Testnet, confirm orders appear in broker dashboards
+
+### Phase 10: Portfolio Sync from Broker APIs
+**Goal**: GET /portfolio reflects live broker account state — Alpaca cash + positions for stocks, Binance USDT + coin balances for crypto. P&L calculated from local trade log.
+**Depends on**: Phase 9
+**Requirements**: BROKER-06, BROKER-07
+**Success Criteria** (what must be TRUE):
+  1. `GET /portfolio` calls `AlpacaClient.get_portfolio()` + `BinanceClient.get_portfolio()` and merges results
+  2. Cash balance = Alpaca buying_power + Binance USDT balance
+  3. Holdings list contains both stock positions (from Alpaca) and crypto positions (from Binance)
+  4. `total_realized_pl` and `win_rate` calculated from local trades table
+  5. If one broker is unreachable, partial data is returned with an error flag (not a full 500)
+**Plans**: 3 plans
+Plans:
+- [ ] 10-01-PLAN.md — Update get_portfolio() to call both broker clients; merge stock + crypto positions into unified response
+- [ ] 10-02-PLAN.md — Realized P&L + win_rate from local trades table; unrealized P&L from broker current prices; error handling (partial data + 503)
+- [ ] 10-03-PLAN.md — Human verify checkpoint: GET /portfolio shows Alpaca + Binance balances; P&L chart still works from local trade log
+
+### Phase 11: Config, Switching & Frontend Update
+**Goal**: TRADING_MODE env var reliably switches paper→live with no code changes. Frontend sends no price field and displays broker fill prices.
+**Depends on**: Phase 10
+**Requirements**: BROKER-08, BROKER-09
+**Success Criteria** (what must be TRUE):
+  1. `.env` contains TRADING_MODE, ALPACA_API_KEY, ALPACA_API_SECRET, BINANCE_API_KEY, BINANCE_API_SECRET
+  2. Setting `TRADING_MODE=live` with live API keys routes all orders to live exchanges; missing live keys raises a clear startup error
+  3. Setting `TRADING_MODE=paper` routes to Alpaca Paper + Binance Testnet (default)
+  4. Frontend buy/sell payload no longer sends a price field; fill price from broker response is displayed
+  5. Broker error states shown in UI (e.g., "Order failed: insufficient funds on broker")
+**Plans**: 3 plans
+Plans:
+- [ ] 11-01-PLAN.md — Env var wiring: TRADING_MODE in factory.py; startup validation (error on live mode + missing live keys); .env.example documentation
+- [ ] 11-02-PLAN.md — Frontend: remove price from buy/sell API payload; display fill_price from broker response; show broker error messages in trade panel
+- [ ] 11-03-PLAN.md — Human verify end-to-end: full paper trading loop (buy stock + buy crypto + view portfolio); confirm TRADING_MODE=paper switch works
+
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
@@ -146,3 +214,7 @@ Plans:
 | 5. Trade Panel + Full Trading Loop | 3/3 | Complete   | 2026-04-11 |
 | 6. AI Mentor | 0/4 | Planned | - |
 | 7. Polish & Edge Cases | 0/4 | Planned | - |
+| 8. Broker Abstraction Layer | 0/3 | Planned | - |
+| 9. Trade Execution via External APIs | 0/3 | Planned | - |
+| 10. Portfolio Sync from Broker APIs | 0/3 | Planned | - |
+| 11. Config, Switching & Frontend Update | 0/3 | Planned | - |
