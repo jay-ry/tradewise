@@ -9,7 +9,8 @@ export interface Holding {
   qty: number
   avg_cost: number
   current_price: number
-  pl: number
+  unrealized_pl: number
+  unrealized_pl_pct: number
 }
 
 export interface PortfolioResponse {

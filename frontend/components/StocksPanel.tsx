@@ -1,8 +1,17 @@
 'use client';
 import { useState, useEffect } from 'react';
 import PriceChartWrapper from './PriceChartWrapper';
-import { getPriceHistory } from '@/lib/api';
+import { getPriceHistory, getPortfolio } from '@/lib/api';
 import type { PricePoint } from '@/lib/api';
+
+interface Holding {
+  symbol: string;
+  qty: number;
+  avg_cost: number;
+  current_price: number;
+  unrealized_pl: number;
+  unrealized_pl_pct: number;
+}
 
 const STOCK_ASSETS = [
   { symbol: 'AAPL', name: 'Apple' },
@@ -12,9 +21,16 @@ const STOCK_ASSETS = [
   { symbol: 'AMZN', name: 'Amazon' },
 ];
 
-export default function StocksPanel() {
+const STOCK_SYMBOLS = new Set(STOCK_ASSETS.map(a => a.symbol));
+
+interface StocksPanelProps {
+  lastTradeAt: number;
+}
+
+export default function StocksPanel({ lastTradeAt }: StocksPanelProps) {
   const [selectedSymbol, setSelectedSymbol] = useState<string>(STOCK_ASSETS[0].symbol);
   const [priceHistory, setPriceHistory] = useState<PricePoint[]>([]);
+  const [holdings, setHoldings] = useState<Holding[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -24,6 +40,21 @@ export default function StocksPanel() {
       .then(setPriceHistory)
       .finally(() => setLoading(false));
   }, [selectedSymbol]);
+
+  useEffect(() => {
+    getPortfolio()
+      .then(data => {
+        const stockHoldings = (data.holdings as Holding[]).filter(
+          h => STOCK_SYMBOLS.has(h.symbol)
+        );
+        setHoldings(stockHoldings);
+      })
+      .catch((err: unknown) => {
+        console.error('Holdings fetch failed:', err);
+      });
+  }, [lastTradeAt]);
+
+  const stockHoldings = holdings.filter(h => STOCK_SYMBOLS.has(h.symbol));
 
   return (
     <div>
@@ -47,6 +78,26 @@ export default function StocksPanel() {
         <div className="w-full h-[280px] animate-pulse bg-muted/30 rounded-lg border border-border" />
       ) : (
         <PriceChartWrapper data={priceHistory} symbol={selectedSymbol} />
+      )}
+
+      {stockHoldings.length > 0 && (
+        <div className="mt-4">
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-2">Your Holdings</p>
+          <div className="rounded-lg border border-border divide-y divide-border">
+            {stockHoldings.map(holding => (
+              <div key={holding.symbol} className="flex items-center justify-between px-3 py-2">
+                <div>
+                  <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{holding.symbol}</span>
+                  <span className="ml-2 text-xs text-zinc-500">{holding.qty} shares</span>
+                </div>
+                <span className={`text-sm font-medium ${holding.unrealized_pl >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                  {holding.unrealized_pl >= 0 ? '+' : ''}{holding.unrealized_pl.toFixed(2)}
+                  {' '}({holding.unrealized_pl_pct.toFixed(2)}%)
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );

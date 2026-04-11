@@ -1,9 +1,11 @@
 'use client'
 
+import { useEffect, useState } from 'react'
+import { getPortfolio } from '@/lib/api'
 import type { PortfolioResponse } from '@/lib/api'
 
 interface StatCardsProps {
-  portfolio: PortfolioResponse | null
+  lastTradeAt: number;
 }
 
 function StatCard({
@@ -35,7 +37,17 @@ function SkeletonCard() {
   )
 }
 
-export default function StatCards({ portfolio }: StatCardsProps) {
+export default function StatCards({ lastTradeAt }: StatCardsProps) {
+  const [portfolio, setPortfolio] = useState<PortfolioResponse | null>(null);
+
+  useEffect(() => {
+    getPortfolio()
+      .then(setPortfolio)
+      .catch((err: unknown) => {
+        console.error('Portfolio fetch failed:', err);
+      });
+  }, [lastTradeAt]);
+
   if (!portfolio) {
     return (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

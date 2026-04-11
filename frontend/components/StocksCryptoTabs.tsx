@@ -3,7 +3,11 @@ import { useState } from 'react';
 import StocksPanel from './StocksPanel';
 import CryptoPanel from './CryptoPanel';
 
-export default function StocksCryptoTabs() {
+interface StocksCryptoTabsProps {
+  lastTradeAt: number;
+}
+
+export default function StocksCryptoTabs({ lastTradeAt }: StocksCryptoTabsProps) {
   const [activeTab, setActiveTab] = useState<'stocks' | 'crypto'>('stocks');
 
   return (
@@ -26,10 +30,10 @@ export default function StocksCryptoTabs() {
       </div>
 
       <div className={activeTab === 'stocks' ? 'block' : 'hidden'}>
-        <StocksPanel />
+        <StocksPanel lastTradeAt={lastTradeAt} />
       </div>
       <div className={activeTab === 'crypto' ? 'block' : 'hidden'}>
-        <CryptoPanel />
+        <CryptoPanel lastTradeAt={lastTradeAt} />
       </div>
     </div>
   );
