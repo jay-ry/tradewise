@@ -235,12 +235,12 @@ export function TradePanel({ marketData, onTradeSuccess, onTradeComplete, holdin
       </div>
 
       {/* Sell shortcuts */}
-      <div className="flex gap-3">
+      <div className="flex gap-2 pt-1">
         <button
           type="button"
           onClick={handleSellAllSelected}
           disabled={isLoading || !holdings.find(h => h.symbol === symbol && h.qty > 0)}
-          className="flex-1 rounded-md border border-red-500 text-red-500 hover:bg-red-500/10 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium py-1.5 transition-colors"
+          className="flex-1 rounded-md bg-red-600/20 hover:bg-red-600/40 border border-red-500/60 text-red-400 hover:text-red-300 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-semibold py-2 transition-colors"
         >
           Sell All {symbol}
         </button>
@@ -248,7 +248,7 @@ export function TradePanel({ marketData, onTradeSuccess, onTradeComplete, holdin
           type="button"
           onClick={handleSellAll}
           disabled={isLoading || holdings.filter(h => h.qty > 0).length === 0}
-          className="flex-1 rounded-md border border-red-700 text-red-700 hover:bg-red-700/10 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium py-1.5 transition-colors"
+          className="flex-1 rounded-md bg-red-900/30 hover:bg-red-900/50 border border-red-700/60 text-red-300 hover:text-red-200 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-semibold py-2 transition-colors"
         >
           Sell All Assets
         </button>
