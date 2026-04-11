@@ -224,10 +224,15 @@ def get_portfolio(conn: sqlite3.Connection) -> dict:
         qty = row["qty"]
         avg_cost = row["avg_cost"]
 
-        if asset_type == "stocks":
-            current_price = get_stock_price(symbol)
-        else:
-            current_price = get_crypto_price(symbol)
+        try:
+            if asset_type == "stocks":
+                current_price = get_stock_price(symbol)
+            else:
+                current_price = get_crypto_price(symbol)
+        except (ValueError, Exception):
+            # Price fetch failed (rate limit, network, or unknown symbol)
+            # Fall back to avg_cost so the portfolio still loads
+            current_price = avg_cost
 
         unrealized_pl = (current_price - avg_cost) * qty
         unrealized_pl_pct = ((current_price - avg_cost) / avg_cost) * 100
