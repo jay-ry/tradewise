@@ -19,25 +19,39 @@ export default function DashboardPage() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-      {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">TradeWise</h1>
-      </div>
-
-      {/* Stat Cards — skeleton shown until portfolio resolves */}
-      <StatCards portfolio={portfolio} />
-
-      {/* Chart row: asset selector + price chart on left, P&L chart on right */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-        {/* Stocks / Crypto tabs with inline price chart */}
-        <StocksCryptoTabs />
-
-        {/* P&L chart */}
-        <div className="bg-gray-900/50 rounded-xl border border-gray-800 p-4">
-          <PLChartContainer />
+    <div className="min-h-screen bg-background text-foreground">
+      {/* Top nav bar */}
+      <header className="border-b border-border bg-card/60 backdrop-blur-sm sticky top-0 z-40">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-primary font-bold text-lg tracking-tight">TradeWise</span>
+            <span className="text-muted-foreground text-xs border border-border rounded px-1.5 py-0.5">Paper Trading</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+            <span className="text-xs text-muted-foreground">Live</span>
+          </div>
         </div>
-      </div>
-    </main>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        {/* Portfolio stats */}
+        <section className="mb-6">
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Portfolio Overview</p>
+          <StatCards portfolio={portfolio} />
+        </section>
+
+        {/* Charts */}
+        <section>
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Markets</p>
+          <div className="flex flex-col gap-4">
+            <StocksCryptoTabs />
+            <div className="rounded-xl border border-border bg-card p-4">
+              <PLChartContainer />
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }

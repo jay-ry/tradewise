@@ -4,7 +4,6 @@ import PriceChartWrapper from './PriceChartWrapper';
 import { getPriceHistory } from '@/lib/api';
 import type { PricePoint } from '@/lib/api';
 
-// Default stock watchlist per TRADEWISE_PLAN.md
 const STOCK_ASSETS = [
   { symbol: 'AAPL', name: 'Apple' },
   { symbol: 'TSLA', name: 'Tesla' },
@@ -24,31 +23,28 @@ export default function StocksPanel() {
     getPriceHistory(selectedSymbol, '7d', '1h')
       .then(setPriceHistory)
       .finally(() => setLoading(false));
-  }, [selectedSymbol]); // Re-fetches when user selects a different asset (satisfies FE-04)
+  }, [selectedSymbol]);
 
   return (
     <div>
-      {/* Asset selector list */}
-      <ul className="flex gap-2 flex-wrap mb-4">
+      <div className="flex gap-1.5 flex-wrap mb-4">
         {STOCK_ASSETS.map((asset) => (
-          <li key={asset.symbol}>
-            <button
-              onClick={() => setSelectedSymbol(asset.symbol)}
-              className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
-                asset.symbol === selectedSymbol
-                  ? 'bg-blue-600 text-white'
-                  : 'text-gray-400 hover:text-white hover:bg-gray-800 border border-gray-700'
-              }`}
-            >
-              {asset.symbol}
-            </button>
-          </li>
+          <button
+            key={asset.symbol}
+            onClick={() => setSelectedSymbol(asset.symbol)}
+            className={`px-3 py-1 rounded-md text-xs font-semibold tracking-wide transition-all duration-150 cursor-pointer ${
+              asset.symbol === selectedSymbol
+                ? 'bg-primary/15 text-primary ring-1 ring-primary/40'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-border'
+            }`}
+          >
+            {asset.symbol}
+          </button>
         ))}
-      </ul>
+      </div>
 
-      {/* Price chart — re-renders when priceHistory changes */}
       {loading ? (
-        <div className="w-full h-[300px] animate-pulse bg-gray-800/50 rounded-lg border border-gray-700/50" />
+        <div className="w-full h-[280px] animate-pulse bg-muted/30 rounded-lg border border-border" />
       ) : (
         <PriceChartWrapper data={priceHistory} symbol={selectedSymbol} />
       )}

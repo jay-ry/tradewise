@@ -79,10 +79,10 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
-- [ ] 04-01-PLAN.md — Backend price history endpoint (GET /market/history/{symbol} via yfinance) + portfolio history endpoint (GET /portfolio/history) + DB + CORS scaffold
-- [ ] 04-02-PLAN.md — Install lightweight-charts + recharts; lib/api.ts fetch helpers; PriceChart (v5 API + cleanup); PriceChartWrapper (ssr:false dynamic import)
-- [ ] 04-03-PLAN.md — PLChart (Recharts AreaChart + empty state guard) + StocksPanel + CryptoPanel (asset selector state) + dashboard page wiring
-- [ ] 04-04-PLAN.md — Human verification checkpoint (browser: asset selection updates chart, P&L renders or shows empty state)
+- [x] 04-01-PLAN.md — Backend price history endpoint (GET /market/history/{symbol} via yfinance) + portfolio history endpoint (GET /portfolio/history) + DB + CORS scaffold
+- [x] 04-02-PLAN.md — Install lightweight-charts + recharts; lib/api.ts fetch helpers; PriceChart (v5 API + cleanup); PriceChartWrapper (ssr:false dynamic import)
+- [x] 04-03-PLAN.md — PLChart (Recharts AreaChart + empty state guard) + StocksPanel + CryptoPanel (asset selector state) + dashboard page wiring
+- [x] 04-04-PLAN.md — Human verification checkpoint (browser: asset selection updates chart, P&L renders or shows empty state)
 
 ### Phase 5: Trade Panel + Full Trading Loop
 **Goal**: Buy and sell directly from the UI. Portfolio updates in real time after each trade.

@@ -15,30 +15,40 @@ interface PLChartProps {
 }
 
 export default function PLChart({ data }: PLChartProps) {
-  // Guard: render empty state when no trade history exists yet
-  // (New users have no pl_history rows — showing empty axes is confusing)
   if (data.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48 text-sm text-gray-400 bg-gray-900/30 rounded-lg border border-gray-800">
-        Place a trade to see your P&amp;L history
+      <div className="flex flex-col items-center justify-center h-48 gap-2">
+        <p className="text-sm font-medium text-muted-foreground">No P&amp;L history yet</p>
+        <p className="text-xs text-muted-foreground/60">Place a trade to start tracking performance</p>
       </div>
     );
   }
 
   return (
     <div className="w-full">
-      <h3 className="text-sm font-medium text-gray-400 mb-2">Cumulative P&amp;L</h3>
+      <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Cumulative P&amp;L</p>
       <ResponsiveContainer width="100%" height={200}>
-        <AreaChart data={data} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+        <AreaChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id="plGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#22c55e" stopOpacity={0.2} />
+              <stop offset="95%" stopColor="#22c55e" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
           <XAxis
             dataKey="timestamp"
-            tickFormatter={(v: string) => new Date(v).toLocaleDateString()}
-            tick={{ fontSize: 11, fill: '#888' }}
+            tickFormatter={(v: string) => new Date(v).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+            tick={{ fontSize: 10, fill: '#64748b' }}
+            axisLine={false}
+            tickLine={false}
           />
           <YAxis
-            tickFormatter={(v: number) => `$${v.toFixed(0)}`}
-            tick={{ fontSize: 11, fill: '#888' }}
+            tickFormatter={(v: number) => `$${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0)}`}
+            tick={{ fontSize: 10, fill: '#64748b' }}
+            axisLine={false}
+            tickLine={false}
+            width={48}
           />
           <Tooltip
             formatter={(v) => {
@@ -46,14 +56,22 @@ export default function PLChart({ data }: PLChartProps) {
               return [`$${isNaN(num) ? '0.00' : num.toFixed(2)}`, 'P&L'] as [string, string];
             }}
             labelFormatter={(l) => new Date(String(l)).toLocaleString()}
-            contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #333', borderRadius: 4 }}
+            contentStyle={{
+              backgroundColor: '#0e1223',
+              border: '1px solid #1e293b',
+              borderRadius: 8,
+              fontSize: 12,
+              color: '#f8fafc',
+            }}
+            cursor={{ stroke: 'rgba(255,255,255,0.1)' }}
           />
           <Area
             type="monotone"
             dataKey="total_pl"
             stroke="#22c55e"
-            fill="rgba(34,197,94,0.15)"
+            fill="url(#plGradient)"
             strokeWidth={2}
+            dot={false}
           />
         </AreaChart>
       </ResponsiveContainer>

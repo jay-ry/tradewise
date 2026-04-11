@@ -1,5 +1,6 @@
 'use client';
 import { createChart, LineSeries, ColorType } from 'lightweight-charts';
+import type { UTCTimestamp } from 'lightweight-charts';
 import { useEffect, useRef } from 'react';
 import type { PricePoint } from '@/lib/api';
 
@@ -20,7 +21,7 @@ export default function PriceChart({ data, symbol }: PriceChartProps) {
         textColor: '#888888',
       },
       width: containerRef.current.clientWidth,
-      height: 300,
+      height: 360,
       grid: {
         vertLines: { color: 'rgba(255,255,255,0.05)' },
         horzLines: { color: 'rgba(255,255,255,0.05)' },
@@ -42,21 +43,26 @@ export default function PriceChart({ data, symbol }: PriceChartProps) {
     });
 
     if (data.length > 0) {
-      series.setData(data);
+      // Backend returns "YYYY-MM-DD HH:MM" strings; lightweight-charts v5 requires
+      // Unix timestamps (seconds) for intraday data — convert here.
+      const chartData = data.map((d) => ({
+        time: (new Date(d.time.replace(' ', 'T')).getTime() / 1000) as UTCTimestamp,
+        value: d.value,
+      }));
+      series.setData(chartData);
       chart.timeScale().fitContent();
     }
 
-    const handleResize = () => {
-      if (containerRef.current) {
-        chart.applyOptions({ width: containerRef.current.clientWidth });
-      }
-    };
-    window.addEventListener('resize', handleResize);
+    // ResizeObserver tracks the container itself — catches layout changes (e.g. 2-col → full-width)
+    // that window resize events miss.
+    const ro = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      if (width) chart.applyOptions({ width });
+    });
+    ro.observe(containerRef.current);
 
-    // CRITICAL: cleanup must call chart.remove()
-    // Without this, React Strict Mode double-invokes the effect and creates two chart instances
     return () => {
-      window.removeEventListener('resize', handleResize);
+      ro.disconnect();
       chart.remove();
     };
   }, [data]); // Re-runs when data changes (i.e., when user selects a different asset)
@@ -72,7 +78,7 @@ export default function PriceChart({ data, symbol }: PriceChartProps) {
   return (
     <div
       ref={containerRef}
-      className="w-full h-[300px] rounded-lg overflow-hidden"
+      className="w-full h-[360px] rounded-lg overflow-hidden"
     />
   );
 }
