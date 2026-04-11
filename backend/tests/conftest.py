@@ -85,3 +85,65 @@ def trade_client(db):
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+# ---------------------------------------------------------------------------
+# AI mentor fixtures (used by test_ai_mentor.py)
+# ---------------------------------------------------------------------------
+
+from models.ai_models import (
+    MentorRequest, TradeTrigger, Portfolio, Holding, MarketSnapshot, MarketItem
+)
+
+
+def make_holding(symbol="AAPL", qty=5.0, avg_cost=185.0, current_price=187.5, pl=12.5):
+    return Holding(symbol=symbol, qty=qty, avg_cost=avg_cost, current_price=current_price, pl=pl)
+
+
+def make_portfolio(**kwargs):
+    defaults = dict(
+        cash=8250.0,
+        total_value=12480.0,
+        total_pl=480.0,
+        win_rate=0.62,
+        holdings=[make_holding()]
+    )
+    defaults.update(kwargs)
+    return Portfolio(**defaults)
+
+
+def make_market_snapshot():
+    return MarketSnapshot(
+        stocks=[MarketItem(symbol="AAPL", price=187.5, change_pct=1.2)],
+        crypto=[MarketItem(symbol="BTC", price=62400.0, change_pct=-0.8)],
+    )
+
+
+def make_trigger():
+    return TradeTrigger(
+        action="buy",
+        asset="AAPL",
+        market="stocks",
+        quantity=5.0,
+        price=187.5,
+        total=937.5,
+    )
+
+
+@pytest.fixture
+def coach_request():
+    return MentorRequest(
+        mode="coach",
+        trigger=make_trigger(),
+        portfolio=make_portfolio(),
+        market_snapshot=make_market_snapshot(),
+    )
+
+
+@pytest.fixture
+def analyst_request():
+    return MentorRequest(
+        mode="analyst",
+        portfolio=make_portfolio(),
+        market_snapshot=make_market_snapshot(),
+    )
