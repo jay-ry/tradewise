@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import PriceChartWrapper from './PriceChartWrapper';
 import { getPriceHistory, getPortfolio } from '@/lib/api';
 import type { PricePoint } from '@/lib/api';
+import { DEFAULT_STOCKS } from '@/lib/constants';
 
 interface Holding {
   symbol: string;
@@ -14,15 +15,8 @@ interface Holding {
   unrealized_pl_pct: number;
 }
 
-const STOCK_ASSETS = [
-  { symbol: 'AAPL', name: 'Apple' },
-  { symbol: 'TSLA', name: 'Tesla' },
-  { symbol: 'MSFT', name: 'Microsoft' },
-  { symbol: 'NVDA', name: 'NVIDIA' },
-  { symbol: 'AMZN', name: 'Amazon' },
-];
+const STOCK_ASSETS = [...DEFAULT_STOCKS].map(symbol => ({ symbol, name: symbol }));
 
-const STOCK_SYMBOLS = new Set(STOCK_ASSETS.map(a => a.symbol));
 
 interface StocksPanelProps {
   lastTradeAt: number;

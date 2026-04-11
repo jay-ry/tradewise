@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import PriceChartWrapper from './PriceChartWrapper';
 import { getPriceHistory, getPortfolio } from '@/lib/api';
 import type { PricePoint } from '@/lib/api';
+import { DEFAULT_CRYPTO, CRYPTO_DISPLAY } from '@/lib/constants';
 
 interface Holding {
   symbol: string;
@@ -14,13 +15,19 @@ interface Holding {
   unrealized_pl_pct: number;
 }
 
-const CRYPTO_ASSETS = [
-  { symbol: 'BTC-USD', name: 'Bitcoin' },
-  { symbol: 'ETH-USD', name: 'Ethereum' },
-  { symbol: 'SOL-USD', name: 'Solana' },
-  { symbol: 'BNB-USD', name: 'BNB' },
-  { symbol: 'DOGE-USD', name: 'Dogecoin' },
-];
+const COIN_NAMES: Record<string, string> = {
+  bitcoin: 'Bitcoin',
+  ethereum: 'Ethereum',
+  solana: 'Solana',
+  binancecoin: 'BNB',
+  dogecoin: 'Dogecoin',
+};
+
+// Map CoinGecko IDs to yfinance-format symbols for price history API
+const CRYPTO_ASSETS = [...DEFAULT_CRYPTO].map(id => ({
+  symbol: `${CRYPTO_DISPLAY[id]}-USD`,
+  name: COIN_NAMES[id] ?? CRYPTO_DISPLAY[id],
+}));
 
 interface CryptoPanelProps {
   lastTradeAt: number;
