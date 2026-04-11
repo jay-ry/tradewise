@@ -210,6 +210,7 @@ export default function DashboardPage() {
                 marketData={tradePanelMarketData}
                 onTradeSuccess={handleTradeSuccess}
                 onTradeComplete={handleTradeComplete}
+                holdings={portfolio?.holdings}
               />
             </div>
           </div>

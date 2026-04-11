@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { executeTrade, TradePayload } from '@/lib/api';
+import { executeTrade, TradePayload, type Holding } from '@/lib/api';
 
 export interface MarketAsset {
   symbol: string;
@@ -22,9 +22,11 @@ export interface TradePanelProps {
   onTradeSuccess: () => void;
   /** Optional extended callback that receives trade details — used by AI mentor integration */
   onTradeComplete?: (detail: TradeCompleteDetail) => void;
+  /** Current portfolio holdings — enables sell-all shortcuts */
+  holdings?: Holding[];
 }
 
-export function TradePanel({ marketData, onTradeSuccess, onTradeComplete }: TradePanelProps) {
+export function TradePanel({ marketData, onTradeSuccess, onTradeComplete, holdings = [] }: TradePanelProps) {
   const [symbol, setSymbol] = useState<string>(marketData[0]?.symbol ?? '');
   const [quantity, setQuantity] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +95,58 @@ export function TradePanel({ marketData, onTradeSuccess, onTradeComplete }: Trad
         price: selectedAsset?.price ?? 0,
         quantity: qty,
       });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSellAllSelected = async () => {
+    if (!symbol || !selectedAsset) return;
+    const holding = holdings.find(h => h.symbol === symbol);
+    if (!holding || holding.qty <= 0) {
+      setError(`No ${symbol} position to sell.`);
+      return;
+    }
+    setError(null);
+    setIsLoading(true);
+    try {
+      const result = await executeTrade('sell', {
+        symbol,
+        asset_type: isCrypto ? 'crypto' : 'stocks',
+        quantity: holding.qty,
+        price: selectedAsset.price,
+      });
+      if (!result.ok) { setError(result.message); return; }
+      setQuantity('');
+      setSuccess(true);
+      setTimeout(() => setSuccess(false), 2000);
+      onTradeSuccess();
+      onTradeComplete?.({ action: 'sell', asset: symbol, market: isCrypto ? 'crypto' : 'stocks', price: selectedAsset.price, quantity: holding.qty });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSellAll = async () => {
+    const activeHoldings = holdings.filter(h => h.qty > 0);
+    if (activeHoldings.length === 0) {
+      setError('No open positions to sell.');
+      return;
+    }
+    setError(null);
+    setIsLoading(true);
+    try {
+      for (const h of activeHoldings) {
+        const asset = marketData.find(a => a.symbol === h.symbol);
+        const price = asset?.price ?? h.avg_cost;
+        const assetType = asset?.type === 'crypto' ? 'crypto' : 'stocks';
+        const result = await executeTrade('sell', { symbol: h.symbol, asset_type: assetType, quantity: h.qty, price });
+        if (!result.ok) { setError(`Failed to sell ${h.symbol}: ${result.message}`); return; }
+      }
+      setQuantity('');
+      setSuccess(true);
+      setTimeout(() => setSuccess(false), 2000);
+      onTradeSuccess();
     } finally {
       setIsLoading(false);
     }
@@ -177,6 +231,26 @@ export function TradePanel({ marketData, onTradeSuccess, onTradeComplete }: Trad
           className="flex-1 rounded-md bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold py-2 transition-colors"
         >
           {isLoading ? 'Processing...' : 'SELL'}
+        </button>
+      </div>
+
+      {/* Sell shortcuts */}
+      <div className="flex gap-3">
+        <button
+          type="button"
+          onClick={handleSellAllSelected}
+          disabled={isLoading || !holdings.find(h => h.symbol === symbol && h.qty > 0)}
+          className="flex-1 rounded-md border border-red-500 text-red-500 hover:bg-red-500/10 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium py-1.5 transition-colors"
+        >
+          Sell All {symbol}
+        </button>
+        <button
+          type="button"
+          onClick={handleSellAll}
+          disabled={isLoading || holdings.filter(h => h.qty > 0).length === 0}
+          className="flex-1 rounded-md border border-red-700 text-red-700 hover:bg-red-700/10 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium py-1.5 transition-colors"
+        >
+          Sell All Assets
         </button>
       </div>
 
