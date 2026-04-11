@@ -199,9 +199,9 @@ Plans:
   5. Broker error states shown in UI (e.g., "Order failed: insufficient funds on broker")
 **Plans**: 3 plans
 Plans:
-- [ ] 11-01-PLAN.md — Env var wiring: TRADING_MODE in factory.py; startup validation (error on live mode + missing live keys); .env.example documentation
-- [ ] 11-02-PLAN.md — Frontend: remove price from buy/sell API payload; display fill_price from broker response; show broker error messages in trade panel
-- [ ] 11-03-PLAN.md — Human verify end-to-end: full paper trading loop (buy stock + buy crypto + view portfolio); confirm TRADING_MODE=paper switch works
+- [ ] 11-01-PLAN.md — load_dotenv + _validate_trading_config in main.py (lifespan); ValueError on live mode with missing keys; .env.example documenting all 6 vars
+- [ ] 11-02-PLAN.md — Frontend: FillResult type; remove price from 3 TradePanel call sites; fillPrice state; fill_price success flash
+- [ ] 11-03-PLAN.md — Human verify: paper trading loop (stock buy + crypto buy + portfolio), TRADING_MODE switch, fill price in UI
 
 ## Progress
 
