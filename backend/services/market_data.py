@@ -29,6 +29,28 @@ def _cache_set(key: str, data) -> None:
     _cache[key] = {"data": data, "expires_at": time.time() + CACHE_TTL}
 
 
+def get_stock_price(symbol: str) -> float:
+    """
+    Fetch live price for a single stock symbol.
+    Returns the price as a float. Raises ValueError if symbol is invalid.
+    """
+    results = get_stock_prices([symbol])
+    if not results:
+        raise ValueError(f"Could not fetch price for stock symbol: {symbol}")
+    return results[0]["price"]
+
+
+def get_crypto_price(symbol: str) -> float:
+    """
+    Fetch live price for a single crypto coin ID (e.g. 'bitcoin').
+    Returns the price as a float. Raises ValueError if coin ID is invalid or rate-limited.
+    """
+    results = get_crypto_prices([symbol])
+    if not results:
+        raise ValueError(f"Could not fetch price for crypto symbol: {symbol}")
+    return results[0]["price"]
+
+
 def get_stock_prices(symbols: list[str]) -> list[dict]:
     """
     Fetch live stock prices via yfinance fast_info.
