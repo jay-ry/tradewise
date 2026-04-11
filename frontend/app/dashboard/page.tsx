@@ -5,6 +5,7 @@ import {
   getPortfolio,
   getStocks,
   getCrypto,
+  getTradeHistory,
   streamMentorResponse,
   DEFAULT_STOCKS,
   DEFAULT_CRYPTO,
@@ -13,6 +14,7 @@ import {
   type CryptoQuote,
   type TradeTrigger,
   type MentorRequest,
+  type Trade,
 } from '@/lib/api';
 import StatCards from '@/components/StatCards';
 import StocksCryptoTabs from '@/components/StocksCryptoTabs';
@@ -22,6 +24,8 @@ import type { MarketAsset, TradeCompleteDetail } from '@/components/TradePanel';
 import { AIBubble } from '@/components/AIBubble';
 import { ModeToggle } from '@/components/ModeToggle';
 import { ResetPortfolioButton } from '@/components/ResetPortfolioButton';
+import HoldingsList from '@/components/HoldingsList';
+import TradeHistory from '@/components/TradeHistory';
 
 export default function DashboardPage() {
   // ── AI mentor state ──────────────────────────────────────────────────────────
@@ -34,24 +38,25 @@ export default function DashboardPage() {
   const [portfolio, setPortfolio] = useState<PortfolioResponse | null>(null);
   const [stocks, setStocks] = useState<StockQuote[]>([]);
   const [crypto, setCrypto] = useState<CryptoQuote[]>([]);
+  const [trades, setTrades] = useState<Trade[]>([]);
+  const [tradesLoading, setTradesLoading] = useState(true);
 
   // ── Load all data — extracted so it can be called on mount AND after reset ───
   const loadAllData = useCallback(async () => {
     getStocks(DEFAULT_STOCKS)
       .then(setStocks)
-      .catch((err: unknown) => {
-        console.error('Stocks fetch failed:', err);
-      });
+      .catch((err: unknown) => { console.error('Stocks fetch failed:', err); });
     getCrypto(DEFAULT_CRYPTO)
       .then(setCrypto)
-      .catch((err: unknown) => {
-        console.error('Crypto fetch failed:', err);
-      });
+      .catch((err: unknown) => { console.error('Crypto fetch failed:', err); });
     getPortfolio()
       .then(setPortfolio)
-      .catch((err: unknown) => {
-        console.error('Portfolio fetch failed:', err);
-      });
+      .catch((err: unknown) => { console.error('Portfolio fetch failed:', err); });
+    setTradesLoading(true);
+    getTradeHistory()
+      .then(setTrades)
+      .catch((err: unknown) => { console.error('Trade history fetch failed:', err); })
+      .finally(() => setTradesLoading(false));
   }, []);
 
   // ── Load market data and portfolio on mount + poll every 5 minutes ───────────
@@ -245,6 +250,14 @@ export default function DashboardPage() {
                   onTradeComplete={handleTradeComplete}
                   holdings={portfolio?.holdings}
                 />
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Holdings</p>
+                <HoldingsList holdings={portfolio?.holdings ?? []} isLoading={portfolio === null} />
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Trade History</p>
+                <TradeHistory trades={trades} isLoading={tradesLoading} />
               </div>
             </div>
           </section>

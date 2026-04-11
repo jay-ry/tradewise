@@ -12,6 +12,8 @@ interface PriceChartProps {
 }
 
 export default function PriceChart({ data, symbol, isLoading }: PriceChartProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
   if (isLoading) {
     return (
       <div className="rounded-lg border border-border p-4 space-y-2">
@@ -20,8 +22,6 @@ export default function PriceChart({ data, symbol, isLoading }: PriceChartProps)
       </div>
     );
   }
-
-  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
