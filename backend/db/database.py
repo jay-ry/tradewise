@@ -1,6 +1,8 @@
 import sqlite3
 import os
 from pathlib import Path
+from typing import Annotated, Generator
+from fastapi import Depends
 
 def _db_path() -> str:
     override = os.environ.get("TRADEWISE_DB_PATH")
@@ -13,45 +15,53 @@ def get_connection() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     return conn
 
+def get_db() -> Generator[sqlite3.Connection, None, None]:
+    conn = sqlite3.connect(_db_path(), check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+DBDep = Annotated[sqlite3.Connection, Depends(get_db)]
+
 def init_db():
     conn = get_connection()
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS portfolio (
             id         INTEGER PRIMARY KEY,
-            cash       REAL    NOT NULL DEFAULT 10000.0,
-            created_at TEXT    NOT NULL DEFAULT (datetime('now')),
-            updated_at TEXT    NOT NULL DEFAULT (datetime('now'))
+            cash       REAL    NOT NULL DEFAULT 10000.0
         );
 
         CREATE TABLE IF NOT EXISTS holdings (
             id         INTEGER PRIMARY KEY AUTOINCREMENT,
             symbol     TEXT    NOT NULL,
-            market     TEXT    NOT NULL CHECK(market IN ('stocks', 'crypto')),
-            quantity   REAL    NOT NULL,
+            asset_type TEXT    NOT NULL CHECK(asset_type IN ('stocks', 'crypto')),
+            qty        REAL    NOT NULL,
             avg_cost   REAL    NOT NULL,
-            created_at TEXT    NOT NULL DEFAULT (datetime('now')),
-            updated_at TEXT    NOT NULL DEFAULT (datetime('now')),
-            UNIQUE(symbol, market)
+            UNIQUE(symbol, asset_type)
         );
 
         CREATE TABLE IF NOT EXISTS trades (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
             symbol      TEXT    NOT NULL,
-            market      TEXT    NOT NULL CHECK(market IN ('stocks', 'crypto')),
+            asset_type  TEXT    NOT NULL CHECK(asset_type IN ('stocks', 'crypto')),
             action      TEXT    NOT NULL CHECK(action IN ('buy', 'sell')),
-            quantity    REAL    NOT NULL,
+            qty         REAL    NOT NULL,
             price       REAL    NOT NULL,
             total       REAL    NOT NULL,
             realized_pl REAL,
-            created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+            timestamp   TEXT    NOT NULL DEFAULT (datetime('now'))
         );
 
         CREATE TABLE IF NOT EXISTS pl_history (
-            id          INTEGER PRIMARY KEY AUTOINCREMENT,
-            total_value REAL    NOT NULL,
-            cash        REAL    NOT NULL,
-            total_pl    REAL    NOT NULL,
-            snapshot_at TEXT    NOT NULL DEFAULT (datetime('now'))
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp    TEXT    NOT NULL DEFAULT (datetime('now')),
+            total_value  REAL    NOT NULL,
+            cash         REAL    NOT NULL,
+            total_pl     REAL    NOT NULL,
+            realized_pl  REAL    NOT NULL DEFAULT 0.0,
+            unrealized_pl REAL   NOT NULL DEFAULT 0.0
         );
 
         INSERT OR IGNORE INTO portfolio (id, cash) VALUES (1, 10000.0);
