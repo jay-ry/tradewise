@@ -1,14 +1,27 @@
+import os
 import time
-import requests
-import yfinance as yf
+import httpx
+from dotenv import load_dotenv
 
-COINGECKO_URL = "https://api.coingecko.com/api/v3/simple/price"
-CACHE_TTL = 30  # seconds
+load_dotenv()
 
-# Module-level TTL cache: key -> {"data": ..., "expires_at": float}
+TWELVE_DATA_KEY = os.getenv("TWELVE_DATA_API_KEY", "")
+BINANCE_BASE = "https://api.binance.com/api/v3"
+TWELVE_DATA_BASE = "https://api.twelvedata.com"
+CACHE_TTL = 60  # seconds — matches 60s poll interval so each poll hits cache
+
 _cache: dict[str, dict] = {}
 
-# CoinGecko coin ID to display ticker symbol
+# CoinGecko coin ID → Binance USDT pair
+COIN_TO_BINANCE: dict[str, str] = {
+    "bitcoin": "BTCUSDT",
+    "ethereum": "ETHUSDT",
+    "solana": "SOLUSDT",
+    "binancecoin": "BNBUSDT",
+    "dogecoin": "DOGEUSDT",
+}
+
+# CoinGecko coin ID → display ticker
 COIN_DISPLAY_SYMBOLS: dict[str, str] = {
     "bitcoin": "BTC",
     "ethereum": "ETH",
