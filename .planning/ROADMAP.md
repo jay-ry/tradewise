@@ -16,7 +16,7 @@ Build a paper trading simulator for Stocks and Crypto backed by live market data
 - [ ] **Phase 4: Charts** - Price chart per asset + cumulative P&L chart
 - [x] **Phase 5: Trade Panel + Full Trading Loop** - Buy/sell from UI, real-time portfolio refresh (completed 2026-04-11)
 - [ ] **Phase 6: AI Mentor** - Coach and Analyst modes powered by Gemini 2.0 Flash
-- [ ] **Phase 7: Polish & Edge Cases** - Skeletons, empty states, reset, rate limiting, defaults
+- [x] **Phase 7: Polish & Edge Cases** - Skeletons, empty states, reset, rate limiting, defaults (completed 2026-04-11)
 - [ ] **Phase 8: Broker Abstraction Layer** - BrokerClient ABC + AlpacaClient + BinanceClient + factory
 - [ ] **Phase 9: Trade Execution via External APIs** - Orders routed to Alpaca Paper / Binance Testnet
 - [ ] **Phase 10: Portfolio Sync from Broker APIs** - GET /portfolio reads live broker state
@@ -134,10 +134,10 @@ Plans:
   6. Market prices cached for 30 seconds; rate-limit errors handled gracefully
 **Plans**: 4 plans
 Plans:
-- [ ] 07-01-PLAN.md — Backend: POST /portfolio/reset endpoint (atomic SQLite transaction) + 30s TTL price cache in market_data.py
-- [ ] 07-02-PLAN.md — Frontend: shadcn init + Skeleton/AlertDialog/Button install + constants.ts defaults + skeleton loading states + empty states for all five data components
-- [ ] 07-03-PLAN.md — Frontend: ResetPortfolioButton (AlertDialog confirmation) + page title update + responsive two-column dashboard layout
-- [ ] 07-04-PLAN.md — Human verify checkpoint (all six Phase 7 success criteria + regression check)
+- [x] 07-01-PLAN.md — Backend: POST /portfolio/reset endpoint (atomic SQLite transaction) + 30s TTL price cache in market_data.py
+- [x] 07-02-PLAN.md — Frontend: shadcn init + Skeleton/AlertDialog/Button install + constants.ts defaults + skeleton loading states + empty states for all five data components
+- [x] 07-03-PLAN.md — Frontend: ResetPortfolioButton (AlertDialog confirmation) + page title update + responsive two-column dashboard layout
+- [x] 07-04-PLAN.md — Human verify checkpoint (all six Phase 7 success criteria + regression check)
 
 ### Phase 8: Broker Abstraction Layer
 **Goal**: BrokerClient ABC, AlpacaClient, and BinanceClient all implemented, factory wired, and unit-tested — ready to replace local SQLite trade execution.
@@ -213,7 +213,7 @@ Plans:
 | 4. Charts | 0/4 | Planned | - |
 | 5. Trade Panel + Full Trading Loop | 3/3 | Complete   | 2026-04-11 |
 | 6. AI Mentor | 0/4 | Planned | - |
-| 7. Polish & Edge Cases | 0/4 | Planned | - |
+| 7. Polish & Edge Cases | 4/4 | Complete   | 2026-04-11 |
 | 8. Broker Abstraction Layer | 0/3 | Planned | - |
 | 9. Trade Execution via External APIs | 0/3 | Planned | - |
 | 10. Portfolio Sync from Broker APIs | 0/3 | Planned | - |
