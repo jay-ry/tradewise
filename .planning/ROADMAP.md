@@ -183,9 +183,9 @@ Plans:
   5. If one broker is unreachable, partial data is returned with an error flag (not a full 500)
 **Plans**: 3 plans
 Plans:
-- [ ] 10-01-PLAN.md — Update get_portfolio() to call both broker clients; merge stock + crypto positions into unified response
-- [ ] 10-02-PLAN.md — Realized P&L + win_rate from local trades table; unrealized P&L from broker current prices; error handling (partial data + 503)
-- [ ] 10-03-PLAN.md — Human verify checkpoint: GET /portfolio shows Alpaca + Binance balances; P&L chart still works from local trade log
+- [ ] 10-01-PLAN.md — Replace get_portfolio() to call both broker clients; merge holdings; add errors field to PortfolioOut; BROKER-06 tests
+- [ ] 10-02-PLAN.md — Partial failure tests (BROKER-07); lazy import guard for get_broker; all 7 tests passing
+- [ ] 10-03-PLAN.md — Human verify checkpoint: live Alpaca + Binance balances in portfolio; P&L chart from trade log; partial failure returns 200
 
 ### Phase 11: Config, Switching & Frontend Update
 **Goal**: TRADING_MODE env var reliably switches paper→live with no code changes. Frontend sends no price field and displays broker fill prices.
