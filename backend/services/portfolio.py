@@ -240,7 +240,7 @@ def get_portfolio(conn: sqlite3.Connection) -> dict:
         holdings_out.append({
             "symbol": symbol,
             "asset_type": asset_type,
-            "quantity": qty,
+            "qty": qty,
             "avg_cost": avg_cost,
             "current_price": current_price,
             "unrealized_pl": unrealized_pl,
