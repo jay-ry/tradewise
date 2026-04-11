@@ -32,7 +32,7 @@ Build a paper trading simulator for Stocks and Crypto backed by live market data
 **Plans**: 3 plans
 Plans:
 - [x] 01-01-PLAN.md — DB schema + FastAPI scaffold + CORS + GET /portfolio endpoint
-- [ ] 01-02-PLAN.md — Market data service (yfinance + CoinGecko + 30s cache) + /market/stocks + /market/crypto routers
+- [x] 01-02-PLAN.md — Market data service (yfinance + CoinGecko + 30s cache) + /market/stocks + /market/crypto routers
 - [ ] 01-03-PLAN.md — Full test suite execution + human verify live prices in browser
 
 ### Phase 2: Portfolio & Trade Execution
@@ -139,7 +139,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Backend Foundation + Live Market Data | 1/3 | In progress | - |
+| 1. Backend Foundation + Live Market Data | 2/3 | In Progress|  |
 | 2. Portfolio & Trade Execution | 0/3 | Not started | - |
 | 3. Frontend Shell | 0/3 | Planned | - |
 | 4. Charts | 0/4 | Planned | - |
