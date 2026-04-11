@@ -67,3 +67,52 @@ export const getStocks = (symbols: string[]): Promise<StockQuote[]> =>
 
 export const getCrypto = (ids: string[]): Promise<CryptoQuote[]> =>
   apiFetch<CryptoQuote[]>(`/market/crypto?symbols=${ids.join(',')}`)
+
+// ── Chart data types ──────────────────────────────────────────────────────────
+
+export interface PricePoint {
+  time: string;   // "YYYY-MM-DD HH:MM" — lightweight-charts accepts this directly
+  value: number;
+}
+
+export interface PLPoint {
+  timestamp: string;   // ISO datetime string from pl_history
+  total_value: number;
+  total_pl: number;
+}
+
+// ── Chart data fetch helpers ──────────────────────────────────────────────────
+
+/**
+ * Fetch price history for a stock or crypto symbol.
+ * Stock examples: "AAPL", "TSLA", "MSFT"
+ * Crypto examples: "BTC-USD", "ETH-USD", "SOL-USD"
+ */
+export async function getPriceHistory(
+  symbol: string,
+  period: string = '7d',
+  interval: string = '1h'
+): Promise<PricePoint[]> {
+  const params = new URLSearchParams({ period, interval });
+  const res = await fetch(`${API_URL}/market/history/${encodeURIComponent(symbol)}?${params}`);
+  if (!res.ok) {
+    console.error(`getPriceHistory failed for ${symbol}: ${res.status}`);
+    return [];
+  }
+  const json = await res.json();
+  return json.data as PricePoint[];
+}
+
+/**
+ * Fetch cumulative P&L history from pl_history table.
+ * Returns empty array when no trades have been made yet.
+ */
+export async function getPLHistory(): Promise<PLPoint[]> {
+  const res = await fetch(`${API_URL}/portfolio/history`);
+  if (!res.ok) {
+    console.error(`getPLHistory failed: ${res.status}`);
+    return [];
+  }
+  const json = await res.json();
+  return json.history as PLPoint[];
+}
