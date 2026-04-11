@@ -160,3 +160,52 @@ export async function executeTrade(
     return { ok: false, message: 'Network error. Is the backend running?' };
   }
 }
+
+// ── AI Mentor ─────────────────────────────────────────────────────────────────
+
+export interface TradeTrigger {
+  type: "trade"
+  action: "buy" | "sell"
+  asset: string
+  market: "stocks" | "crypto"
+  quantity: number
+  price: number
+  total: number
+}
+
+export interface MentorPortfolio {
+  cash: number
+  total_value: number
+  total_pl: number
+  win_rate: number
+  holdings: Holding[]   // reuses existing Holding interface
+}
+
+export interface MentorMarketItem {
+  symbol: string
+  price: number
+  change_pct: number
+}
+
+export interface MentorMarketSnapshot {
+  stocks: MentorMarketItem[]
+  crypto: MentorMarketItem[]
+}
+
+export interface MentorRequest {
+  mode: "coach" | "analyst"
+  trigger?: TradeTrigger          // omit for analyst mode
+  portfolio: MentorPortfolio
+  market_snapshot: MentorMarketSnapshot
+}
+
+export interface MentorResponse {
+  response: string
+}
+
+export const getMentorResponse = (payload: MentorRequest): Promise<MentorResponse> =>
+  apiFetch<MentorResponse>('/ai/mentor', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
