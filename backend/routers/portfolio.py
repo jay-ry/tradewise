@@ -1,5 +1,6 @@
-from fastapi import APIRouter
-from db.database import DBDep
+from fastapi import APIRouter, HTTPException
+import sqlite3
+from db.database import DBDep, _db_path
 from models.schemas import PortfolioOut
 from services.portfolio import get_portfolio
 
@@ -29,3 +30,20 @@ def get_portfolio_history(db: DBDep):
             for row in rows
         ]
     }
+
+
+@router.post("/portfolio/reset")
+def reset_portfolio():
+    """Wipe all trades, holdings, and P&L history. Restore starting cash to $10,000."""
+    try:
+        with sqlite3.connect(_db_path()) as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM trades")
+            cursor.execute("DELETE FROM holdings")
+            cursor.execute("DELETE FROM pl_history")
+            cursor.execute("UPDATE portfolio SET cash = 10000.0 WHERE id = 1")
+            # conn.__exit__ calls conn.commit() automatically on clean exit.
+            # On exception it calls conn.rollback() — all four ops are atomic.
+        return {"status": "reset", "cash": 10000.0}
+    except sqlite3.Error as e:
+        raise HTTPException(status_code=500, detail=f"Reset failed: {str(e)}")
