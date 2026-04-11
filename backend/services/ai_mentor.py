@@ -66,6 +66,9 @@ def build_prompt(request: MentorRequest) -> str:
     return "\n".join(parts)
 
 
+MODELS = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-flash-8b"]
+
+
 async def get_ai_response(request: MentorRequest) -> str:
     """Call Gemini and return the response text. Never raises — always returns a string."""
     if not _client:
@@ -73,19 +76,31 @@ async def get_ai_response(request: MentorRequest) -> str:
 
     system = COACH_SYSTEM if request.mode == "coach" else ANALYST_SYSTEM
     user_message = build_prompt(request)
+    config = types.GenerateContentConfig(
+        system_instruction=system,
+        max_output_tokens=300,
+        temperature=0.7,
+    )
 
-    try:
-        response = await _client.aio.models.generate_content(
-            model="gemini-2.0-flash",
-            contents=user_message,
-            config=types.GenerateContentConfig(
-                system_instruction=system,
-                max_output_tokens=300,
-                temperature=0.7,
-            ),
-        )
-        return response.text
-    except errors.APIError as e:
-        return f"AI mentor unavailable ({e.code}). Try again shortly."
-    except Exception:
-        return "AI mentor is temporarily unavailable."
+    last_error: str = ""
+    for model in MODELS:
+        try:
+            response = await _client.aio.models.generate_content(
+                model=model,
+                contents=user_message,
+                config=config,
+            )
+            return response.text
+        except errors.APIError as e:
+            import logging
+            logging.warning(f"Gemini {model} error {e.code}: {e.message}")
+            last_error = f"{e.code}: {e.message}"
+            if e.code != 429:
+                break  # non-rate-limit errors won't be fixed by switching models
+            continue
+        except Exception as e:
+            import logging
+            logging.warning(f"Gemini {model} unexpected error: {e}")
+            break
+
+    return f"AI mentor unavailable ({last_error}). Try again shortly."
