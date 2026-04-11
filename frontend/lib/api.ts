@@ -209,3 +209,22 @@ export const getMentorResponse = (payload: MentorRequest): Promise<MentorRespons
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })
+
+export async function streamMentorResponse(
+  payload: MentorRequest,
+  onChunk: (chunk: string) => void,
+): Promise<void> {
+  const res = await fetch(`${API_URL}/ai/mentor/stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (!res.ok || !res.body) throw new Error('Stream failed')
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    onChunk(decoder.decode(value, { stream: true }))
+  }
+}

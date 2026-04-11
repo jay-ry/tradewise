@@ -5,7 +5,7 @@ import {
   getPortfolio,
   getStocks,
   getCrypto,
-  getMentorResponse,
+  streamMentorResponse,
   DEFAULT_STOCKS,
   DEFAULT_CRYPTO,
   type PortfolioResponse,
@@ -99,8 +99,12 @@ export default function DashboardPage() {
         portfolio: buildPortfolioPayload(latestPortfolio),
         market_snapshot: buildMarketSnapshot(),
       };
-      const result = await getMentorResponse(payload);
-      setAiResponse(result.response);
+      let accumulated = '';
+      await streamMentorResponse(payload, (chunk) => {
+        accumulated += chunk;
+        setAiResponse(accumulated);
+        setAiLoading(false);
+      });
     } catch {
       setAiResponse('AI mentor is temporarily unavailable.');
     } finally {
@@ -118,8 +122,12 @@ export default function DashboardPage() {
         portfolio: buildPortfolioPayload(portfolio),
         market_snapshot: buildMarketSnapshot(),
       };
-      const result = await getMentorResponse(payload);
-      setAiResponse(result.response);
+      let accumulated = '';
+      await streamMentorResponse(payload, (chunk) => {
+        accumulated += chunk;
+        setAiResponse(accumulated);
+        setAiLoading(false);
+      });
     } catch {
       setAiResponse('AI mentor is temporarily unavailable.');
     } finally {

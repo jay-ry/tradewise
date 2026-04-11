@@ -18,9 +18,9 @@ COACH_SYSTEM = (
 )
 
 ANALYST_SYSTEM = (
-    "You are a portfolio analyst. Look at the full portfolio and both markets. "
-    "What's overexposed? What looks interesting right now? "
-    "Give 2-3 actionable suggestions with brief reasoning."
+    "You are a portfolio analyst. Respond in 3-4 bullet points max. "
+    "Each bullet: one clear action or observation, one sentence of reasoning. "
+    "No preamble, no summary — just the bullets."
 )
 
 
@@ -67,6 +67,46 @@ def build_prompt(request: MentorRequest) -> str:
 
 
 MODELS = ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
+
+
+async def stream_ai_response(request: MentorRequest):
+    """Async generator yielding text chunks. Falls back to single-chunk on error."""
+    if not _client:
+        yield "AI mentor is unavailable — GEMINI_API_KEY not configured."
+        return
+
+    system = COACH_SYSTEM if request.mode == "coach" else ANALYST_SYSTEM
+    user_message = build_prompt(request)
+    config = types.GenerateContentConfig(
+        system_instruction=system,
+        max_output_tokens=300,
+        temperature=0.7,
+    )
+
+    last_error = ""
+    for model in MODELS:
+        try:
+            async for chunk in await _client.aio.models.generate_content_stream(
+                model=model,
+                contents=user_message,
+                config=config,
+            ):
+                if chunk.text:
+                    yield chunk.text
+            return
+        except errors.APIError as e:
+            import logging
+            logging.warning(f"Gemini {model} stream error {e.code}: {e.message}")
+            last_error = f"{e.code}: {e.message}"
+            if e.code != 429:
+                break
+            continue
+        except Exception as e:
+            import logging
+            logging.warning(f"Gemini {model} stream unexpected error: {e}")
+            break
+
+    yield f"AI mentor unavailable ({last_error}). Try again shortly."
 
 
 async def get_ai_response(request: MentorRequest) -> str:

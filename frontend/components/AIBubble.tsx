@@ -1,6 +1,8 @@
 // frontend/components/AIBubble.tsx
 "use client"
 
+import ReactMarkdown from "react-markdown"
+
 export interface AIBubbleProps {
   response: string | null
   isLoading: boolean
@@ -15,19 +17,29 @@ export function AIBubble({ response, isLoading, mode, onAnalystRequest }: AIBubb
         AI Mentor
       </h2>
 
-      <div className="flex-1 flex items-start overflow-y-auto">
-        {isLoading ? (
-          <p className="text-sm text-muted-foreground animate-pulse">
-            Thinking...
-          </p>
+      <div className="flex-1 flex flex-col justify-start overflow-y-auto">
+        {isLoading && !response ? (
+          <p className="text-sm text-muted-foreground animate-pulse">Thinking...</p>
         ) : response ? (
-          /* key change forces remount → re-triggers animate-in fade-in on every new response */
-          <p
-            key={response}
-            className="text-sm leading-relaxed animate-in fade-in duration-500"
+          <div
+            key={response.slice(0, 40)}
+            className="rounded-2xl rounded-tr-sm bg-muted px-4 py-3 text-sm leading-relaxed animate-in fade-in duration-300"
           >
-            {response}
-          </p>
+            <ReactMarkdown
+              components={{
+                p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                ul: ({ children }) => <ul className="list-disc pl-4 mb-2 space-y-1">{children}</ul>,
+                ol: ({ children }) => <ol className="list-decimal pl-4 mb-2 space-y-1">{children}</ol>,
+                li: ({ children }) => <li>{children}</li>,
+                strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+                h1: ({ children }) => <p className="font-semibold mb-1">{children}</p>,
+                h2: ({ children }) => <p className="font-semibold mb-1">{children}</p>,
+                h3: ({ children }) => <p className="font-semibold mb-1">{children}</p>,
+              }}
+            >
+              {response}
+            </ReactMarkdown>
+          </div>
         ) : (
           <p className="text-sm text-muted-foreground">
             {mode === "coach"
@@ -43,7 +55,7 @@ export function AIBubble({ response, isLoading, mode, onAnalystRequest }: AIBubb
           disabled={isLoading}
           className="w-full rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
-          What should I do?
+          {isLoading ? "Thinking..." : "What should I do?"}
         </button>
       )}
     </div>
