@@ -1,0 +1,91 @@
+# backend/services/ai_mentor.py
+import os
+from google import genai
+from google.genai import types, errors
+from dotenv import load_dotenv
+
+from models.ai_models import MentorRequest
+
+load_dotenv()  # reads backend/.env for GEMINI_API_KEY
+
+_api_key = os.getenv("GEMINI_API_KEY")
+_client = genai.Client(api_key=_api_key) if _api_key else None
+
+COACH_SYSTEM = (
+    "You are a trading coach. React to the specific trade just made. "
+    "Was it a good entry/exit? What should the user watch for? "
+    "Keep it under 4 sentences. Be direct and practical."
+)
+
+ANALYST_SYSTEM = (
+    "You are a portfolio analyst. Look at the full portfolio and both markets. "
+    "What's overexposed? What looks interesting right now? "
+    "Give 2-3 actionable suggestions with brief reasoning."
+)
+
+
+def build_prompt(request: MentorRequest) -> str:
+    """Serialize the context packet into a compact user message string."""
+    parts = []
+
+    # Trade trigger — only present in coach mode
+    if request.mode == "coach" and request.trigger:
+        t = request.trigger
+        parts.append(
+            f"Trade: {t.action.upper()} {t.quantity} {t.asset} "
+            f"@ ${t.price:.2f} (total: ${t.total:.2f})"
+        )
+
+    # Portfolio summary
+    p = request.portfolio
+    parts.append(
+        f"Portfolio: cash=${p.cash:.0f}, total=${p.total_value:.0f}, "
+        f"P&L=${p.total_pl:.0f}, win_rate={p.win_rate:.0%}"
+    )
+
+    # Holdings
+    holdings_str = ", ".join(
+        f"{h.symbol}x{h.qty}@{h.avg_cost:.0f}(P&L={h.pl:+.0f})"
+        for h in p.holdings
+    )
+    if holdings_str:
+        parts.append(f"Holdings: {holdings_str}")
+
+    # Market snapshot (cap at 5 items each to stay within token budget)
+    stocks_str = ", ".join(
+        f"{m.symbol}${m.price:.0f}({m.change_pct:+.1f}%)"
+        for m in request.market_snapshot.stocks[:5]
+    )
+    crypto_str = ", ".join(
+        f"{m.symbol}${m.price:.0f}({m.change_pct:+.1f}%)"
+        for m in request.market_snapshot.crypto[:5]
+    )
+    parts.append(f"Market - Stocks: {stocks_str}")
+    parts.append(f"Market - Crypto: {crypto_str}")
+
+    return "\n".join(parts)
+
+
+async def get_ai_response(request: MentorRequest) -> str:
+    """Call Gemini and return the response text. Never raises — always returns a string."""
+    if not _client:
+        return "AI mentor is unavailable — GEMINI_API_KEY not configured."
+
+    system = COACH_SYSTEM if request.mode == "coach" else ANALYST_SYSTEM
+    user_message = build_prompt(request)
+
+    try:
+        response = await _client.aio.models.generate_content(
+            model="gemini-2.0-flash",
+            contents=user_message,
+            config=types.GenerateContentConfig(
+                system_instruction=system,
+                max_output_tokens=300,
+                temperature=0.7,
+            ),
+        )
+        return response.text
+    except errors.APIError as e:
+        return f"AI mentor unavailable ({e.code}). Try again shortly."
+    except Exception:
+        return "AI mentor is temporarily unavailable."
