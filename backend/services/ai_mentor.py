@@ -66,7 +66,7 @@ def build_prompt(request: MentorRequest) -> str:
     return "\n".join(parts)
 
 
-MODELS = ["gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash"]
+MODELS = ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
 
 
 async def get_ai_response(request: MentorRequest) -> str:
