@@ -9,8 +9,7 @@ def get_stocks(symbols: str = Query(..., description="Comma-separated stock tick
     symbol_list = [s.strip().upper() for s in symbols.split(",") if s.strip()]
     if not symbol_list:
         raise HTTPException(status_code=400, detail="symbols parameter must not be empty")
-    data = get_stock_prices(symbol_list)
-    return {"symbols": data, "count": len(data)}
+    return get_stock_prices(symbol_list)
 
 
 @router.get("/crypto")
@@ -18,5 +17,4 @@ def get_crypto(symbols: str = Query(..., description="Comma-separated CoinGecko 
     coin_list = [s.strip().lower() for s in symbols.split(",") if s.strip()]
     if not coin_list:
         raise HTTPException(status_code=400, detail="symbols parameter must not be empty")
-    data = get_crypto_prices(coin_list)
-    return {"symbols": data, "count": len(data)}
+    return get_crypto_prices(coin_list)
