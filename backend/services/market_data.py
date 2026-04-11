@@ -54,10 +54,6 @@ def get_stock_price(symbol: str) -> float:
 
 
 def get_crypto_price(symbol: str) -> float:
-    """
-    Fetch live price for a single crypto coin ID (e.g. 'bitcoin').
-    Returns the price as a float. Raises ValueError if coin ID is invalid or rate-limited.
-    """
     results = get_crypto_prices([symbol])
     if not results:
         raise ValueError(f"Could not fetch price for crypto symbol: {symbol}")
@@ -102,38 +98,37 @@ def get_stock_prices(symbols: list[str]) -> list[dict]:
 
 def get_crypto_prices(coin_ids: list[str]) -> list[dict]:
     """
-    Fetch live crypto prices via CoinGecko /simple/price.
+    Fetch live crypto prices from Binance /ticker/24hr.
+    coin_ids are CoinGecko-style IDs (e.g. 'bitcoin', 'ethereum').
     Returns list of {symbol, display_symbol, price, change_pct}.
-    Unknown coin IDs (silently omitted by CoinGecko) are skipped.
-    Results are cached for CACHE_TTL seconds.
-    On 429, returns empty list (caller should surface as 503).
+    Unknown coin IDs are skipped. Results cached for CACHE_TTL seconds.
     """
     cache_key = "crypto:" + ",".join(sorted(coin_ids))
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
 
-    params = {
-        "ids": ",".join(coin_ids),
-        "vs_currencies": "usd",
-        "include_24hr_change": "true",
-    }
-    resp = requests.get(COINGECKO_URL, params=params, timeout=10)
-    if resp.status_code == 429:
-        # Rate limit hit — return empty; route will return 503
-        return []
-    resp.raise_for_status()
-    data = resp.json()
+    results = []
+    for coin_id in coin_ids:
+        binance_symbol = COIN_TO_BINANCE.get(coin_id)
+        if not binance_symbol:
+            continue
+        try:
+            resp = httpx.get(
+                f"{BINANCE_BASE}/ticker/24hr",
+                params={"symbol": binance_symbol},
+                timeout=10,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            results.append({
+                "symbol": coin_id,
+                "display_symbol": COIN_DISPLAY_SYMBOLS.get(coin_id, coin_id.upper()),
+                "price": float(data["lastPrice"]),
+                "change_pct": round(float(data["priceChangePercent"]), 4),
+            })
+        except Exception:
+            continue
 
-    results = [
-        {
-            "symbol": coin_id,
-            "display_symbol": COIN_DISPLAY_SYMBOLS.get(coin_id, coin_id.upper()),
-            "price": float(data[coin_id]["usd"]),
-            "change_pct": round(float(data[coin_id].get("usd_24h_change", 0.0)), 4),
-        }
-        for coin_id in coin_ids
-        if coin_id in data
-    ]
     _cache_set(cache_key, results)
     return results

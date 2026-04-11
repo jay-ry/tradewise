@@ -35,16 +35,19 @@ def test_cache_ttl():
         assert mock_yf.call_count == 1, "yf.Ticker should only be called once (cache hit on second call)"
 
 def test_crypto_returns_price_fields():
-    """CoinGecko response is correctly parsed."""
+    """Binance response is correctly parsed."""
     from services.market_data import get_crypto_prices
     import services.market_data as md
     md._cache.clear()
     mock_response = MagicMock()
     mock_response.status_code = 200
+    mock_response.raise_for_status = MagicMock()
     mock_response.json.return_value = {
-        "bitcoin": {"usd": 72839.0, "usd_24h_change": 1.05}
+        "symbol": "BTCUSDT",
+        "lastPrice": "72839.0",
+        "priceChangePercent": "1.05",
     }
-    with patch("services.market_data.requests.get", return_value=mock_response):
+    with patch("services.market_data.httpx.get", return_value=mock_response):
         results = get_crypto_prices(["bitcoin"])
     assert len(results) == 1
     item = results[0]
@@ -54,30 +57,29 @@ def test_crypto_returns_price_fields():
     assert item["change_pct"] == round(1.05, 4)
 
 def test_unknown_coin_skipped():
-    """CoinGecko silently omits unknown coin IDs — service must return []."""
+    """Unknown coin IDs not in COIN_TO_BINANCE must return []."""
     from services.market_data import get_crypto_prices
     import services.market_data as md
     md._cache.clear()
-    mock_response = MagicMock()
-    mock_response.status_code = 200
-    mock_response.json.return_value = {}
-    with patch("services.market_data.requests.get", return_value=mock_response):
-        results = get_crypto_prices(["notarealcoin"])
+    results = get_crypto_prices(["notarealcoin"])
     assert results == []
 
 def test_crypto_cache():
-    """Second crypto call within 30s must not re-call requests.get."""
+    """Second crypto call within 30s must not re-call httpx.get."""
     import services.market_data as md
     md._cache.clear()
     mock_response = MagicMock()
     mock_response.status_code = 200
+    mock_response.raise_for_status = MagicMock()
     mock_response.json.return_value = {
-        "ethereum": {"usd": 2241.0, "usd_24h_change": 2.14}
+        "symbol": "ETHUSDT",
+        "lastPrice": "2241.0",
+        "priceChangePercent": "2.14",
     }
-    with patch("services.market_data.requests.get", return_value=mock_response) as mock_get:
+    with patch("services.market_data.httpx.get", return_value=mock_response) as mock_get:
         md.get_crypto_prices(["ethereum"])
         md.get_crypto_prices(["ethereum"])
-        assert mock_get.call_count == 1, "requests.get should only be called once (cache hit on second call)"
+        assert mock_get.call_count == 1, "httpx.get should only be called once (cache hit on second call)"
 
 
 # --- Endpoint tests for routers/market.py ---
@@ -96,16 +98,21 @@ def test_stocks_endpoint(client):
     assert "change_pct" in item
 
 def test_crypto_endpoint(client):
-    """Mocked CoinGecko: bitcoin,ethereum returns valid shape from /market/crypto."""
+    """Mocked Binance: bitcoin,ethereum returns valid shape from /market/crypto."""
     import services.market_data as md
     md._cache.clear()
-    mock_response = MagicMock()
-    mock_response.status_code = 200
-    mock_response.json.return_value = {
-        "bitcoin": {"usd": 72839.0, "usd_24h_change": 1.05},
-        "ethereum": {"usd": 2241.0, "usd_24h_change": 2.14},
-    }
-    with patch("services.market_data.requests.get", return_value=mock_response):
+
+    def fake_httpx_get(url, params=None, timeout=None):
+        mock_resp = MagicMock()
+        mock_resp.raise_for_status = MagicMock()
+        symbol = (params or {}).get("symbol", "")
+        if symbol == "BTCUSDT":
+            mock_resp.json.return_value = {"symbol": "BTCUSDT", "lastPrice": "72839.0", "priceChangePercent": "1.05"}
+        elif symbol == "ETHUSDT":
+            mock_resp.json.return_value = {"symbol": "ETHUSDT", "lastPrice": "2241.0", "priceChangePercent": "2.14"}
+        return mock_resp
+
+    with patch("services.market_data.httpx.get", side_effect=fake_httpx_get):
         resp = client.get("/market/crypto?symbols=bitcoin,ethereum")
     assert resp.status_code == 200
     body = resp.json()
@@ -133,3 +140,26 @@ def test_stocks_all_invalid(client):
     body = resp.json()
     assert body["symbols"] == []
     assert body["count"] == 0
+
+
+def test_get_crypto_prices_binance(monkeypatch):
+    """get_crypto_prices calls Binance ticker/24hr and maps fields correctly."""
+    fake_resp = MagicMock()
+    fake_resp.status_code = 200
+    fake_resp.json.return_value = {
+        "symbol": "BTCUSDT",
+        "lastPrice": "70000.00",
+        "priceChangePercent": "2.5",
+    }
+    fake_resp.raise_for_status = MagicMock()
+
+    with patch("services.market_data.httpx.get", return_value=fake_resp):
+        from services import market_data
+        market_data._cache.clear()
+        results = market_data.get_crypto_prices(["bitcoin"])
+
+    assert len(results) == 1
+    assert results[0]["symbol"] == "bitcoin"
+    assert results[0]["display_symbol"] == "BTC"
+    assert results[0]["price"] == 70000.0
+    assert results[0]["change_pct"] == 2.5
