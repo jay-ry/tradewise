@@ -34,7 +34,7 @@ export default function DashboardPage() {
   const [stocks, setStocks] = useState<StockQuote[]>([]);
   const [crypto, setCrypto] = useState<CryptoQuote[]>([]);
 
-  // ── Load market data on mount ────────────────────────────────────────────────
+  // ── Load market data and portfolio on mount + poll every 5 minutes ───────────
   useEffect(() => {
     getStocks(DEFAULT_STOCKS)
       .then(setStocks)
@@ -46,6 +46,19 @@ export default function DashboardPage() {
       .catch((err: unknown) => {
         console.error('Crypto fetch failed:', err);
       });
+    getPortfolio()
+      .then(setPortfolio)
+      .catch((err: unknown) => {
+        console.error('Portfolio fetch failed:', err);
+      });
+
+    const interval = setInterval(() => {
+      getStocks(DEFAULT_STOCKS).then(setStocks).catch(() => {});
+      getCrypto(DEFAULT_CRYPTO).then(setCrypto).catch(() => {});
+      setLastTradeAt(Date.now());
+    }, 60 * 1000);
+
+    return () => clearInterval(interval);
   }, []);
 
   // ── Refresh portfolio (called after trade to get updated state for AI) ────────
@@ -201,7 +214,11 @@ export default function DashboardPage() {
         <section>
           <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Markets</p>
           <div className="flex flex-col gap-4">
-            <StocksCryptoTabs lastTradeAt={lastTradeAt} />
+            <StocksCryptoTabs lastTradeAt={lastTradeAt} onRefresh={() => {
+              getStocks(DEFAULT_STOCKS).then(setStocks).catch(() => {});
+              getCrypto(DEFAULT_CRYPTO).then(setCrypto).catch(() => {});
+              setLastTradeAt(Date.now());
+            }} />
             <div className="rounded-xl border border-border bg-card p-4">
               <PLChartContainer lastTradeAt={lastTradeAt} />
             </div>
@@ -223,6 +240,7 @@ export default function DashboardPage() {
         isLoading={aiLoading}
         mode={mode}
         onAnalystRequest={callMentorAnalyst}
+        holdings={portfolio?.holdings}
       />
     </div>
   );

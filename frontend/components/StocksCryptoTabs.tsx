@@ -5,15 +5,16 @@ import CryptoPanel from './CryptoPanel';
 
 interface StocksCryptoTabsProps {
   lastTradeAt: number;
+  onRefresh: () => void;
 }
 
-export default function StocksCryptoTabs({ lastTradeAt }: StocksCryptoTabsProps) {
+export default function StocksCryptoTabs({ lastTradeAt, onRefresh }: StocksCryptoTabsProps) {
   const [activeTab, setActiveTab] = useState<'stocks' | 'crypto'>('stocks');
 
   return (
     <div className="rounded-xl border border-border bg-card p-4">
-      {/* Tabs */}
-      <div className="flex gap-1 mb-4 border-b border-border pb-3">
+      {/* Tabs + refresh button */}
+      <div className="flex items-center gap-1 mb-4 border-b border-border pb-3">
         {(['stocks', 'crypto'] as const).map((tab) => (
           <button
             key={tab}
@@ -27,6 +28,16 @@ export default function StocksCryptoTabs({ lastTradeAt }: StocksCryptoTabsProps)
             {tab === 'stocks' ? 'Stocks' : 'Crypto'}
           </button>
         ))}
+        <button
+          onClick={onRefresh}
+          title="Refresh data"
+          className="ml-auto p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+            <path d="M21 3v5h-5"/>
+          </svg>
+        </button>
       </div>
 
       <div className={activeTab === 'stocks' ? 'block' : 'hidden'}>

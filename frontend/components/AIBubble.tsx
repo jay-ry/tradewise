@@ -2,20 +2,45 @@
 "use client"
 
 import ReactMarkdown from "react-markdown"
+import type { Holding } from "@/lib/api"
 
 export interface AIBubbleProps {
   response: string | null
   isLoading: boolean
   mode: "coach" | "analyst"
   onAnalystRequest: () => void
+  holdings?: Holding[]
 }
 
-export function AIBubble({ response, isLoading, mode, onAnalystRequest }: AIBubbleProps) {
+export function AIBubble({ response, isLoading, mode, onAnalystRequest, holdings = [] }: AIBubbleProps) {
   return (
     <div className="fixed right-0 top-0 h-screen w-72 border-l bg-background flex flex-col gap-4 p-4 z-10">
       <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
         AI Mentor
       </h2>
+
+      {/* Holdings snapshot — analyst mode only */}
+      {mode === "analyst" && (
+        <div className="shrink-0">
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-2">Your Holdings</p>
+          {holdings.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No open positions.</p>
+          ) : (
+            <div className="space-y-1">
+              {holdings.map(h => (
+                <div key={h.symbol} className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-foreground">{h.symbol}</span>
+                  <span className="text-muted-foreground">{h.qty} @ ${h.avg_cost.toFixed(2)}</span>
+                  <span className={h.unrealized_pl >= 0 ? "text-green-500" : "text-red-500"}>
+                    {h.unrealized_pl >= 0 ? "+" : ""}{h.unrealized_pl.toFixed(2)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="mt-2 border-t border-border" />
+        </div>
+      )}
 
       <div className="flex-1 flex flex-col justify-start overflow-y-auto">
         {isLoading && !response ? (
@@ -37,7 +62,7 @@ export function AIBubble({ response, isLoading, mode, onAnalystRequest }: AIBubb
                 h3: ({ children }) => <p className="font-semibold mb-1">{children}</p>,
               }}
             >
-              {response}
+              {response.replace(/^•\s*/gm, '- ')}
             </ReactMarkdown>
           </div>
         ) : (

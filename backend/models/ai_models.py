@@ -18,7 +18,9 @@ class Holding(BaseModel):
     qty: float
     avg_cost: float
     current_price: float
-    pl: float
+    unrealized_pl: float
+    unrealized_pl_pct: float = 0.0
+    asset_type: str = ""
 
 
 class Portfolio(BaseModel):

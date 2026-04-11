@@ -51,7 +51,7 @@ def build_prompt(request: MentorRequest) -> str:
 
     # Holdings
     holdings_str = ", ".join(
-        f"{h.symbol}x{h.qty}@{h.avg_cost:.0f}(P&L={h.pl:+.0f})"
+        f"{h.symbol}x{h.qty}@{h.avg_cost:.0f}(P&L={h.unrealized_pl:+.0f})"
         for h in p.holdings
     )
     if holdings_str:

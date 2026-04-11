@@ -38,7 +38,7 @@ export default function PLChart({ data }: PLChartProps) {
           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
           <XAxis
             dataKey="timestamp"
-            tickFormatter={(v: string) => new Date(v).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+            tickFormatter={(v: string) => new Date(v).toLocaleDateString('en-AE', { timeZone: 'Asia/Dubai', month: 'short', day: 'numeric' })}
             tick={{ fontSize: 10, fill: '#64748b' }}
             axisLine={false}
             tickLine={false}
@@ -55,7 +55,7 @@ export default function PLChart({ data }: PLChartProps) {
               const num = typeof v === 'number' ? v : parseFloat(String(v ?? '0'));
               return [`$${isNaN(num) ? '0.00' : num.toFixed(2)}`, 'P&L'] as [string, string];
             }}
-            labelFormatter={(l) => new Date(String(l)).toLocaleString()}
+            labelFormatter={(l) => new Date(String(l)).toLocaleString('en-AE', { timeZone: 'Asia/Dubai' })}
             contentStyle={{
               backgroundColor: '#0e1223',
               border: '1px solid #1e293b',
