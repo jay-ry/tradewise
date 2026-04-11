@@ -9,12 +9,23 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import type { PLPoint } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface PLChartProps {
   data: PLPoint[];
+  isLoading?: boolean;
 }
 
-export default function PLChart({ data }: PLChartProps) {
+export default function PLChart({ data, isLoading }: PLChartProps) {
+  if (isLoading) {
+    return (
+      <div className="rounded-lg border border-border p-4 space-y-2">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-[280px] w-full" />
+      </div>
+    );
+  }
+
   if (data.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-48 gap-2">

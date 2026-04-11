@@ -6,6 +6,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
 
 export interface Holding {
   symbol: string
+  asset_type: string
   qty: number
   avg_cost: number
   current_price: number
@@ -116,6 +117,29 @@ export async function getPLHistory(): Promise<PLPoint[]> {
   }
   const json = await res.json();
   return json.history as PLPoint[];
+}
+
+// ── Trade history ─────────────────────────────────────────────────────────────
+
+export interface Trade {
+  id: number
+  symbol: string
+  asset_type: string
+  action: 'buy' | 'sell'
+  quantity: number
+  price: number
+  total: number
+  realized_pl: number | null
+  timestamp: string
+}
+
+export async function getTradeHistory(): Promise<Trade[]> {
+  const res = await fetch(`${API_URL}/trades/history`)
+  if (!res.ok) {
+    console.error(`getTradeHistory failed: ${res.status}`)
+    return []
+  }
+  return res.json() as Promise<Trade[]>
 }
 
 // ── Trade execution ───────────────────────────────────────────────────────────

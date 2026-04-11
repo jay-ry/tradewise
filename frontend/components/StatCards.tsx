@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { getPortfolio } from '@/lib/api'
 import type { PortfolioResponse } from '@/lib/api'
+import { Skeleton } from '@/components/ui/skeleton'
 
 interface StatCardsProps {
   lastTradeAt: number;
@@ -28,11 +29,15 @@ function StatCard({
   )
 }
 
-function SkeletonCard() {
+function StatCardsSkeleton() {
   return (
-    <div className="rounded-xl border border-border bg-card px-4 py-3 flex flex-col gap-2">
-      <div className="h-3 w-20 rounded bg-muted animate-pulse" />
-      <div className="h-6 w-28 rounded bg-muted animate-pulse" />
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div key={i} className="rounded-xl border border-border bg-card px-4 py-3 flex flex-col gap-2">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-7 w-28" />
+        </div>
+      ))}
     </div>
   )
 }
@@ -49,14 +54,7 @@ export default function StatCards({ lastTradeAt }: StatCardsProps) {
   }, [lastTradeAt]);
 
   if (!portfolio) {
-    return (
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <SkeletonCard />
-        <SkeletonCard />
-        <SkeletonCard />
-        <SkeletonCard />
-      </div>
-    )
+    return <StatCardsSkeleton />
   }
 
   const winRateDisplay =

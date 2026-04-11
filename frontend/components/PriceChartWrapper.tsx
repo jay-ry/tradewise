@@ -14,8 +14,9 @@ const PriceChartInner = dynamic(() => import('./PriceChart'), {
 interface PriceChartWrapperProps {
   data: PricePoint[];
   symbol?: string;
+  isLoading?: boolean;
 }
 
-export default function PriceChartWrapper({ data, symbol }: PriceChartWrapperProps) {
-  return <PriceChartInner data={data} symbol={symbol} />;
+export default function PriceChartWrapper({ data, symbol, isLoading }: PriceChartWrapperProps) {
+  return <PriceChartInner data={data} symbol={symbol} isLoading={isLoading} />;
 }

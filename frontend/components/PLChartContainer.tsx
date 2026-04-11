@@ -10,12 +10,17 @@ interface PLChartContainerProps {
 
 export default function PLChartContainer({ lastTradeAt }: PLChartContainerProps) {
   const [data, setData] = useState<PLPoint[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    getPLHistory().then(setData).catch((err: unknown) => {
-      console.error('PL history fetch failed:', err);
-    });
+    setIsLoading(true);
+    getPLHistory()
+      .then(setData)
+      .catch((err: unknown) => {
+        console.error('PL history fetch failed:', err);
+      })
+      .finally(() => setIsLoading(false));
   }, [lastTradeAt]);
 
-  return <PLChart data={data} />;
+  return <PLChart data={data} isLoading={isLoading} />;
 }

@@ -3,13 +3,24 @@ import { createChart, LineSeries, ColorType } from 'lightweight-charts';
 import type { UTCTimestamp } from 'lightweight-charts';
 import { useEffect, useRef } from 'react';
 import type { PricePoint } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface PriceChartProps {
   data: PricePoint[];
   symbol?: string;
+  isLoading?: boolean;
 }
 
-export default function PriceChart({ data, symbol }: PriceChartProps) {
+export default function PriceChart({ data, symbol, isLoading }: PriceChartProps) {
+  if (isLoading) {
+    return (
+      <div className="rounded-lg border border-border p-4 space-y-2">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-[280px] w-full" />
+      </div>
+    );
+  }
+
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
