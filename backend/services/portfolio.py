@@ -265,7 +265,7 @@ def get_portfolio(conn: sqlite3.Connection) -> dict:
     win_rate = (winning_sells / all_sells) if all_sells > 0 else None
 
     # 7. Total value = cash + market value of all holdings
-    holdings_value = sum(h["quantity"] * h["current_price"] for h in holdings_out)
+    holdings_value = sum(h["qty"] * h["current_price"] for h in holdings_out)
     total_value = cash + holdings_value
 
     return {
