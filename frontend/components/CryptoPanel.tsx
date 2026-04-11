@@ -6,7 +6,8 @@ import type { PricePoint } from '@/lib/api';
 
 interface Holding {
   symbol: string;
-  qty: number;
+  asset_type: string;
+  quantity: number;
   avg_cost: number;
   current_price: number;
   unrealized_pl: number;
@@ -20,9 +21,6 @@ const CRYPTO_ASSETS = [
   { symbol: 'BNB-USD', name: 'BNB' },
   { symbol: 'DOGE-USD', name: 'Dogecoin' },
 ];
-
-// Backend stores crypto symbols from yfinance (e.g. BTC-USD), so we match directly
-const CRYPTO_SYMBOLS = new Set(CRYPTO_ASSETS.map(a => a.symbol));
 
 interface CryptoPanelProps {
   lastTradeAt: number;
@@ -46,7 +44,7 @@ export default function CryptoPanel({ lastTradeAt }: CryptoPanelProps) {
     getPortfolio()
       .then(data => {
         const cryptoHoldings = (data.holdings as Holding[]).filter(
-          h => CRYPTO_SYMBOLS.has(h.symbol)
+          h => h.asset_type === 'crypto'
         );
         setHoldings(cryptoHoldings);
       })
@@ -87,7 +85,7 @@ export default function CryptoPanel({ lastTradeAt }: CryptoPanelProps) {
               <div key={holding.symbol} className="flex items-center justify-between px-3 py-2">
                 <div>
                   <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{holding.symbol}</span>
-                  <span className="ml-2 text-xs text-zinc-500">{holding.qty} shares</span>
+                  <span className="ml-2 text-xs text-zinc-500">{holding.quantity} units</span>
                 </div>
                 <span className={`text-sm font-medium ${holding.unrealized_pl >= 0 ? 'text-green-500' : 'text-red-500'}`}>
                   {holding.unrealized_pl >= 0 ? '+' : ''}{holding.unrealized_pl.toFixed(2)}

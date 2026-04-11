@@ -6,7 +6,8 @@ import type { PricePoint } from '@/lib/api';
 
 interface Holding {
   symbol: string;
-  qty: number;
+  asset_type: string;
+  quantity: number;
   avg_cost: number;
   current_price: number;
   unrealized_pl: number;
@@ -45,7 +46,7 @@ export default function StocksPanel({ lastTradeAt }: StocksPanelProps) {
     getPortfolio()
       .then(data => {
         const stockHoldings = (data.holdings as Holding[]).filter(
-          h => STOCK_SYMBOLS.has(h.symbol)
+          h => h.asset_type === 'stocks'
         );
         setHoldings(stockHoldings);
       })
@@ -54,7 +55,7 @@ export default function StocksPanel({ lastTradeAt }: StocksPanelProps) {
       });
   }, [lastTradeAt]);
 
-  const stockHoldings = holdings.filter(h => STOCK_SYMBOLS.has(h.symbol));
+  const stockHoldings = holdings;
 
   return (
     <div>
@@ -88,7 +89,7 @@ export default function StocksPanel({ lastTradeAt }: StocksPanelProps) {
               <div key={holding.symbol} className="flex items-center justify-between px-3 py-2">
                 <div>
                   <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{holding.symbol}</span>
-                  <span className="ml-2 text-xs text-zinc-500">{holding.qty} shares</span>
+                  <span className="ml-2 text-xs text-zinc-500">{holding.quantity} shares</span>
                 </div>
                 <span className={`text-sm font-medium ${holding.unrealized_pl >= 0 ? 'text-green-500' : 'text-red-500'}`}>
                   {holding.unrealized_pl >= 0 ? '+' : ''}{holding.unrealized_pl.toFixed(2)}
