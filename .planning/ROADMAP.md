@@ -14,7 +14,7 @@ Build a paper trading simulator for Stocks and Crypto backed by live market data
 - [ ] **Phase 2: Portfolio & Trade Execution** - Buy/sell logic, P&L tracking, trade history
 - [ ] **Phase 3: Frontend Shell** - Next.js dashboard with real data, tabs, stat cards
 - [ ] **Phase 4: Charts** - Price chart per asset + cumulative P&L chart
-- [ ] **Phase 5: Trade Panel + Full Trading Loop** - Buy/sell from UI, real-time portfolio refresh
+- [x] **Phase 5: Trade Panel + Full Trading Loop** - Buy/sell from UI, real-time portfolio refresh (completed 2026-04-11)
 - [ ] **Phase 6: AI Mentor** - Coach and Analyst modes powered by Gemini 2.0 Flash
 - [ ] **Phase 7: Polish & Edge Cases** - Skeletons, empty states, reset, rate limiting, defaults
 
@@ -95,9 +95,9 @@ Plans:
   4. Error messages appear for insufficient funds or insufficient shares
 **Plans**: 3 plans
 Plans:
-- [ ] 05-01-PLAN.md — TradePanel component + executeTrade fetch helper (asset selector, qty input, estimated cost, BUY/SELL, inline error/success)
-- [ ] 05-02-PLAN.md — Refresh loop wiring (lastTradeAt state in dashboard, onTradeSuccess to StatCards/PLChart/StocksPanel/CryptoPanel useEffect deps, holdings P&L display)
-- [ ] 05-03-PLAN.md — Human verify checkpoint (full buy/sell/refresh/error loop test)
+- [x] 05-01-PLAN.md — TradePanel component + executeTrade fetch helper (asset selector, qty input, estimated cost, BUY/SELL, inline error/success)
+- [x] 05-02-PLAN.md — Refresh loop wiring (lastTradeAt state in dashboard, onTradeSuccess to StatCards/PLChart/StocksPanel/CryptoPanel useEffect deps, holdings P&L display)
+- [x] 05-03-PLAN.md — Human verify checkpoint (full buy/sell/refresh/error loop test)
 
 ### Phase 6: AI Mentor
 **Goal**: AI bubble responds after every trade in Coach mode. Analyst button gives full portfolio recommendations.
@@ -143,6 +143,6 @@ Plans:
 | 2. Portfolio & Trade Execution | 0/3 | Not started | - |
 | 3. Frontend Shell | 0/3 | Planned | - |
 | 4. Charts | 0/4 | Planned | - |
-| 5. Trade Panel + Full Trading Loop | 0/3 | Planned | - |
+| 5. Trade Panel + Full Trading Loop | 3/3 | Complete   | 2026-04-11 |
 | 6. AI Mentor | 0/4 | Planned | - |
 | 7. Polish & Edge Cases | 0/4 | Planned | - |

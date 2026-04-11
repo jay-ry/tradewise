@@ -31,9 +31,9 @@
 - [ ] **FE-03**: Stocks and Crypto tabs are both pre-loaded — zero delay on tab switch
 - [ ] **FE-04**: Selecting an asset updates the price chart
 - [ ] **FE-05**: P&L chart shows cumulative profit/loss history from pl_history
-- [ ] **FE-06**: Trade panel allows asset selection, quantity input, estimated cost, BUY/SELL
-- [ ] **FE-07**: After each trade, stat cards, P&L chart, and holdings list refresh automatically
-- [ ] **FE-08**: Error messages shown for insufficient funds or shares
+- [x] **FE-06**: Trade panel allows asset selection, quantity input, estimated cost, BUY/SELL
+- [x] **FE-07**: After each trade, stat cards, P&L chart, and holdings list refresh automatically
+- [x] **FE-08**: Error messages shown for insufficient funds or shares
 
 ### AI Mentor
 
@@ -78,9 +78,9 @@
 | FE-03 | Phase 3 | Pending |
 | FE-04 | Phase 4 | Pending |
 | FE-05 | Phase 4 | Pending |
-| FE-06 | Phase 5 | Pending |
-| FE-07 | Phase 5 | Pending |
-| FE-08 | Phase 5 | Pending |
+| FE-06 | Phase 5 | Complete |
+| FE-07 | Phase 5 | Complete |
+| FE-08 | Phase 5 | Complete |
 | AI-01 | Phase 6 | Pending |
 | AI-02 | Phase 6 | Pending |
 | AI-03 | Phase 6 | Pending |
