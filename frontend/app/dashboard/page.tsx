@@ -21,6 +21,7 @@ import { TradePanel } from '@/components/TradePanel';
 import type { MarketAsset, TradeCompleteDetail } from '@/components/TradePanel';
 import { AIBubble } from '@/components/AIBubble';
 import { ModeToggle } from '@/components/ModeToggle';
+import { ResetPortfolioButton } from '@/components/ResetPortfolioButton';
 
 export default function DashboardPage() {
   // ── AI mentor state ──────────────────────────────────────────────────────────
@@ -34,8 +35,8 @@ export default function DashboardPage() {
   const [stocks, setStocks] = useState<StockQuote[]>([]);
   const [crypto, setCrypto] = useState<CryptoQuote[]>([]);
 
-  // ── Load market data and portfolio on mount + poll every 5 minutes ───────────
-  useEffect(() => {
+  // ── Load all data — extracted so it can be called on mount AND after reset ───
+  const loadAllData = useCallback(async () => {
     getStocks(DEFAULT_STOCKS)
       .then(setStocks)
       .catch((err: unknown) => {
@@ -51,6 +52,11 @@ export default function DashboardPage() {
       .catch((err: unknown) => {
         console.error('Portfolio fetch failed:', err);
       });
+  }, []);
+
+  // ── Load market data and portfolio on mount + poll every 5 minutes ───────────
+  useEffect(() => {
+    loadAllData();
 
     const interval = setInterval(() => {
       getStocks(DEFAULT_STOCKS).then(setStocks).catch(() => {});
@@ -59,7 +65,14 @@ export default function DashboardPage() {
     }, 60 * 1000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [loadAllData]);
+
+  // ── Handle portfolio reset — re-fetches all data after successful reset ──────
+  const handleReset = useCallback(() => {
+    setPortfolio(null);
+    setLastTradeAt(Date.now());
+    loadAllData();
+  }, [loadAllData]);
 
   // ── Refresh portfolio (called after trade to get updated state for AI) ────────
   const refreshPortfolio = useCallback(async () => {
@@ -184,64 +197,71 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {/* Top nav bar */}
-      <header className="bg-gradient-to-b from-[#0a1628] to-background backdrop-blur-sm sticky top-0 z-40 mr-72">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between">
-          {/* Left spacer to balance the mode toggle */}
-          <div className="w-16" />
-          <span className="font-extrabold text-2xl text-primary tracking-wide" style={{ fontFamily: 'var(--font-geist-mono)' }}>
-            TradeWise
-          </span>
-          <div className="flex items-center gap-3">
-            <ModeToggle mode={mode} onModeChange={setMode} />
-            <div className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-              <span className="text-xs text-muted-foreground">Live</span>
+      {/* Responsive two-column grid: main content + AI sidebar */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 min-h-screen p-4 sm:p-6">
+
+        {/* ── Main content column ──────────────────────────────────────────────── */}
+        <div className="flex flex-col gap-4 min-w-0">
+
+          {/* Header row: branding + controls */}
+          <header className="bg-gradient-to-b from-[#0a1628] to-background backdrop-blur-sm sticky top-0 z-40 -mx-4 px-4 sm:-mx-6 sm:px-6 py-3">
+            <div className="flex items-center justify-between">
+              <span className="font-extrabold text-2xl text-primary tracking-wide" style={{ fontFamily: 'var(--font-geist-mono)' }}>
+                TradeWise
+              </span>
+              <div className="flex items-center gap-2">
+                <ModeToggle mode={mode} onModeChange={setMode} />
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+                  <span className="text-xs text-muted-foreground">Live</span>
+                </div>
+                <ResetPortfolioButton onReset={handleReset} />
+              </div>
             </div>
-          </div>
+          </header>
+
+          {/* Portfolio stats — StatCards owns its internal grid-cols-2/lg:grid-cols-4 layout */}
+          <section>
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Portfolio Overview</p>
+            <StatCards lastTradeAt={lastTradeAt} />
+          </section>
+
+          {/* Charts and trade panel */}
+          <section>
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Markets</p>
+            <div className="flex flex-col gap-4">
+              <StocksCryptoTabs lastTradeAt={lastTradeAt} onRefresh={() => {
+                getStocks(DEFAULT_STOCKS).then(setStocks).catch(() => {});
+                getCrypto(DEFAULT_CRYPTO).then(setCrypto).catch(() => {});
+                setLastTradeAt(Date.now());
+              }} />
+              <div className="rounded-xl border border-border bg-card p-4">
+                <PLChartContainer lastTradeAt={lastTradeAt} />
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <TradePanel
+                  marketData={tradePanelMarketData}
+                  onTradeSuccess={handleTradeSuccess}
+                  onTradeComplete={handleTradeComplete}
+                  holdings={portfolio?.holdings}
+                />
+              </div>
+            </div>
+          </section>
         </div>
-      </header>
 
-      {/* Main content — mr-72 prevents overlap with the fixed AIBubble panel */}
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 mr-72">
-        {/* Portfolio stats */}
-        <section className="mb-6">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Portfolio Overview</p>
-          <StatCards lastTradeAt={lastTradeAt} />
-        </section>
+        {/* ── AI Sidebar — stacks below on mobile, sticky on laptop ───────────── */}
+        <div className="lg:sticky lg:top-4 lg:self-start">
+          <AIBubble
+            response={aiResponse}
+            isLoading={aiLoading}
+            mode={mode}
+            onAnalystRequest={callMentorAnalyst}
+            holdings={portfolio?.holdings}
+          />
+        </div>
 
-        {/* Charts and trade panel */}
-        <section>
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Markets</p>
-          <div className="flex flex-col gap-4">
-            <StocksCryptoTabs lastTradeAt={lastTradeAt} onRefresh={() => {
-              getStocks(DEFAULT_STOCKS).then(setStocks).catch(() => {});
-              getCrypto(DEFAULT_CRYPTO).then(setCrypto).catch(() => {});
-              setLastTradeAt(Date.now());
-            }} />
-            <div className="rounded-xl border border-border bg-card p-4">
-              <PLChartContainer lastTradeAt={lastTradeAt} />
-            </div>
-            <div className="rounded-xl border border-border bg-card p-4">
-              <TradePanel
-                marketData={tradePanelMarketData}
-                onTradeSuccess={handleTradeSuccess}
-                onTradeComplete={handleTradeComplete}
-                holdings={portfolio?.holdings}
-              />
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* AI Bubble — fixed right panel, always visible */}
-      <AIBubble
-        response={aiResponse}
-        isLoading={aiLoading}
-        mode={mode}
-        onAnalystRequest={callMentorAnalyst}
-        holdings={portfolio?.holdings}
-      />
+      </div>
     </div>
   );
 }

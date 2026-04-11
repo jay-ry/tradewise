@@ -14,7 +14,7 @@ export interface AIBubbleProps {
 
 export function AIBubble({ response, isLoading, mode, onAnalystRequest, holdings = [] }: AIBubbleProps) {
   return (
-    <div className="fixed right-0 top-0 h-screen w-72 border-l bg-background flex flex-col gap-4 p-4 z-10">
+    <div className="flex flex-col gap-4 p-4 rounded-xl border border-border bg-card min-h-[400px] lg:min-h-0 lg:h-full">
       <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
         AI Mentor
       </h2>
