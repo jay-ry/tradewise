@@ -9,12 +9,22 @@ export interface MarketAsset {
   type: 'stock' | 'crypto';
 }
 
+export interface TradeCompleteDetail {
+  action: 'buy' | 'sell';
+  asset: string;
+  market: 'stocks' | 'crypto';
+  price: number;
+  quantity: number;
+}
+
 export interface TradePanelProps {
   marketData: MarketAsset[];
   onTradeSuccess: () => void;
+  /** Optional extended callback that receives trade details — used by AI mentor integration */
+  onTradeComplete?: (detail: TradeCompleteDetail) => void;
 }
 
-export function TradePanel({ marketData, onTradeSuccess }: TradePanelProps) {
+export function TradePanel({ marketData, onTradeSuccess, onTradeComplete }: TradePanelProps) {
   const [symbol, setSymbol] = useState<string>(marketData[0]?.symbol ?? '');
   const [quantity, setQuantity] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +86,13 @@ export function TradePanel({ marketData, onTradeSuccess }: TradePanelProps) {
       setSuccess(true);
       setTimeout(() => setSuccess(false), 2000);
       onTradeSuccess();
+      onTradeComplete?.({
+        action,
+        asset: symbol,
+        market: isCrypto ? 'crypto' : 'stocks',
+        price: selectedAsset?.price ?? 0,
+        quantity: qty,
+      });
     } finally {
       setIsLoading(false);
     }
