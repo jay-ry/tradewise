@@ -50,7 +50,7 @@ class TradeOut(BaseModel):
 class HoldingOut(BaseModel):
     symbol: str
     asset_type: str
-    quantity: float
+    qty: float
     avg_cost: float
     current_price: float
     unrealized_pl: float
