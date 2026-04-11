@@ -116,3 +116,45 @@ export async function getPLHistory(): Promise<PLPoint[]> {
   const json = await res.json();
   return json.history as PLPoint[];
 }
+
+// ── Trade execution ───────────────────────────────────────────────────────────
+
+export interface TradePayload {
+  symbol: string;
+  quantity: number;
+  market: 'stocks' | 'crypto';
+}
+
+export interface TradeResult {
+  ok: true;
+  data: unknown;
+}
+
+export interface TradeError {
+  ok: false;
+  message: string;
+}
+
+export async function executeTrade(
+  action: 'buy' | 'sell',
+  payload: TradePayload
+): Promise<TradeResult | TradeError> {
+  try {
+    const res = await fetch(`${API_URL}/trades/${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const body = await res.json();
+      const detail = body.detail;
+      const message = Array.isArray(detail)
+        ? detail.map((e: { msg: string }) => e.msg).join(', ')
+        : (typeof detail === 'string' ? detail : 'Trade failed.');
+      return { ok: false, message };
+    }
+    return { ok: true, data: await res.json() };
+  } catch {
+    return { ok: false, message: 'Network error. Is the backend running?' };
+  }
+}
