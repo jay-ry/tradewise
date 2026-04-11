@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { executeTrade, TradePayload } from '@/lib/api';
 
 export interface MarketAsset {
@@ -20,6 +20,13 @@ export function TradePanel({ marketData, onTradeSuccess }: TradePanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Sync symbol when marketData loads after mount (race condition: useState only reads initial value once)
+  useEffect(() => {
+    if (marketData.length > 0 && (!symbol || !marketData.find(a => a.symbol === symbol))) {
+      setSymbol(marketData[0].symbol);
+    }
+  }, [marketData]);
 
   const selectedAsset = marketData.find(a => a.symbol === symbol);
   const isCrypto = selectedAsset?.type === 'crypto';
@@ -42,6 +49,10 @@ export function TradePanel({ marketData, onTradeSuccess }: TradePanelProps) {
   };
 
   const handleTrade = async (action: 'buy' | 'sell') => {
+    if (!symbol) {
+      setError('Select an asset to trade.');
+      return;
+    }
     const validationError = validateQuantity();
     if (validationError) {
       setError(validationError);
