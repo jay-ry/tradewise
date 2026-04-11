@@ -1,68 +1,57 @@
-'use client'
+'use client';
+import { useState, useEffect } from 'react';
+import PriceChartWrapper from './PriceChartWrapper';
+import { getPriceHistory } from '@/lib/api';
+import type { PricePoint } from '@/lib/api';
 
-import { useEffect, useState } from 'react'
-import { getStocks, DEFAULT_STOCKS } from '@/lib/api'
-import type { StockQuote } from '@/lib/api'
+// Default stock watchlist per TRADEWISE_PLAN.md
+const STOCK_ASSETS = [
+  { symbol: 'AAPL', name: 'Apple' },
+  { symbol: 'TSLA', name: 'Tesla' },
+  { symbol: 'MSFT', name: 'Microsoft' },
+  { symbol: 'NVDA', name: 'NVIDIA' },
+  { symbol: 'AMZN', name: 'Amazon' },
+];
 
 export default function StocksPanel() {
-  const [quotes, setQuotes] = useState<StockQuote[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [selectedSymbol, setSelectedSymbol] = useState<string>(STOCK_ASSETS[0].symbol);
+  const [priceHistory, setPriceHistory] = useState<PricePoint[]>([]);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    getStocks(DEFAULT_STOCKS)
-      .then((data) => {
-        setQuotes(data)
-        setLoading(false)
-      })
-      .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'Failed to load stocks')
-        setLoading(false)
-      })
-  }, [])
-
-  if (loading) {
-    return (
-      <div className="space-y-2 py-4">
-        {DEFAULT_STOCKS.map((sym) => (
-          <div key={sym} className="h-10 rounded bg-muted animate-pulse" />
-        ))}
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="py-4 text-sm text-destructive">
-        {error} — is the backend running on port 8000?
-      </div>
-    )
-  }
+    if (!selectedSymbol) return;
+    setLoading(true);
+    getPriceHistory(selectedSymbol, '7d', '1h')
+      .then(setPriceHistory)
+      .finally(() => setLoading(false));
+  }, [selectedSymbol]); // Re-fetches when user selects a different asset (satisfies FE-04)
 
   return (
-    <div className="rounded-md border">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b bg-muted/50">
-            <th className="px-4 py-2 text-left font-medium text-muted-foreground">Symbol</th>
-            <th className="px-4 py-2 text-right font-medium text-muted-foreground">Price</th>
-            <th className="px-4 py-2 text-right font-medium text-muted-foreground">Change</th>
-          </tr>
-        </thead>
-        <tbody>
-          {quotes.map((q) => (
-            <tr key={q.symbol} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
-              <td className="px-4 py-3 font-semibold">{q.symbol}</td>
-              <td className="px-4 py-3 text-right tabular-nums">
-                ${q.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </td>
-              <td className={`px-4 py-3 text-right tabular-nums font-medium ${q.change_pct >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {q.change_pct >= 0 ? '+' : ''}{q.change_pct.toFixed(2)}%
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div>
+      {/* Asset selector list */}
+      <ul className="flex gap-2 flex-wrap mb-4">
+        {STOCK_ASSETS.map((asset) => (
+          <li key={asset.symbol}>
+            <button
+              onClick={() => setSelectedSymbol(asset.symbol)}
+              className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
+                asset.symbol === selectedSymbol
+                  ? 'bg-blue-600 text-white'
+                  : 'text-gray-400 hover:text-white hover:bg-gray-800 border border-gray-700'
+              }`}
+            >
+              {asset.symbol}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {/* Price chart — re-renders when priceHistory changes */}
+      {loading ? (
+        <div className="w-full h-[300px] animate-pulse bg-gray-800/50 rounded-lg border border-gray-700/50" />
+      ) : (
+        <PriceChartWrapper data={priceHistory} symbol={selectedSymbol} />
+      )}
     </div>
-  )
+  );
 }

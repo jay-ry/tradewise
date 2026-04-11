@@ -41,8 +41,11 @@ export default function PLChart({ data }: PLChartProps) {
             tick={{ fontSize: 11, fill: '#888' }}
           />
           <Tooltip
-            formatter={(v: number) => [`$${v.toFixed(2)}`, 'P&L']}
-            labelFormatter={(l: string) => new Date(l).toLocaleString()}
+            formatter={(v) => {
+              const num = typeof v === 'number' ? v : parseFloat(String(v ?? '0'));
+              return [`$${isNaN(num) ? '0.00' : num.toFixed(2)}`, 'P&L'] as [string, string];
+            }}
+            labelFormatter={(l) => new Date(String(l)).toLocaleString()}
             contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #333', borderRadius: 4 }}
           />
           <Area
