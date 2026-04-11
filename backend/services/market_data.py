@@ -54,6 +54,10 @@ def get_stock_price(symbol: str) -> float:
 
 
 def get_crypto_price(symbol: str) -> float:
+    """
+    Fetch live price for a single crypto coin ID (e.g. 'bitcoin').
+    Returns the price as a float. Raises ValueError if coin ID is unmapped or fetch fails.
+    """
     results = get_crypto_prices([symbol])
     if not results:
         raise ValueError(f"Could not fetch price for crypto symbol: {symbol}")
@@ -89,10 +93,14 @@ def get_stock_prices(symbols: list[str]) -> list[dict]:
         except KeyError:
             # yfinance raises KeyError('currentTradingPeriod') for invalid symbols
             continue
-        except Exception:
+        except Exception as e:
+            import logging
+            logging.warning("Binance fetch failed for %s: %s", coin_id, e)
             continue
 
-    _cache_set(cache_key, results)
+    attempted = any(coin_id in COIN_TO_BINANCE for coin_id in coin_ids)
+    if results or not attempted:
+        _cache_set(cache_key, results)
     return results
 
 

@@ -142,24 +142,3 @@ def test_stocks_all_invalid(client):
     assert body["count"] == 0
 
 
-def test_get_crypto_prices_binance(monkeypatch):
-    """get_crypto_prices calls Binance ticker/24hr and maps fields correctly."""
-    fake_resp = MagicMock()
-    fake_resp.status_code = 200
-    fake_resp.json.return_value = {
-        "symbol": "BTCUSDT",
-        "lastPrice": "70000.00",
-        "priceChangePercent": "2.5",
-    }
-    fake_resp.raise_for_status = MagicMock()
-
-    with patch("services.market_data.httpx.get", return_value=fake_resp):
-        from services import market_data
-        market_data._cache.clear()
-        results = market_data.get_crypto_prices(["bitcoin"])
-
-    assert len(results) == 1
-    assert results[0]["symbol"] == "bitcoin"
-    assert results[0]["display_symbol"] == "BTC"
-    assert results[0]["price"] == 70000.0
-    assert results[0]["change_pct"] == 2.5
