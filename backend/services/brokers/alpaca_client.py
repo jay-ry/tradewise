@@ -1,0 +1,88 @@
+import os
+import time
+from datetime import datetime, timezone
+
+from alpaca.trading.client import TradingClient
+from alpaca.trading.requests import MarketOrderRequest
+from alpaca.trading.enums import OrderSide, TimeInForce, OrderStatus
+
+from services.brokers.base import BrokerClient, OrderFill, BrokerPortfolio, BrokerPosition
+
+
+class AlpacaClient(BrokerClient):
+    """Alpaca Paper/Live trading client.
+
+    paper=True  → paper-api.alpaca.markets
+    paper=False → api.alpaca.markets
+    """
+
+    def __init__(self, paper: bool = True):
+        self._client = TradingClient(
+            api_key=os.getenv("ALPACA_API_KEY", ""),
+            secret_key=os.getenv("ALPACA_API_SECRET", ""),
+            paper=paper,
+        )
+
+    # ------------------------------------------------------------------
+    # BrokerClient interface
+    # ------------------------------------------------------------------
+
+    def place_order(self, symbol: str, side: str, qty: float) -> OrderFill:
+        """Submit a DAY market order and poll until FILLED.
+
+        Raises TimeoutError if order does not fill within 15 seconds.
+        """
+        req = MarketOrderRequest(
+            symbol=symbol,
+            qty=qty,
+            side=OrderSide.BUY if side == "buy" else OrderSide.SELL,
+            time_in_force=TimeInForce.DAY,
+        )
+        submitted = self._client.submit_order(order_data=req)
+        filled = self._wait_for_fill(str(submitted.id))
+        return OrderFill(
+            symbol=symbol,
+            side=side,
+            qty=float(filled.filled_qty or qty),
+            fill_price=float(filled.filled_avg_price),
+            fill_time=filled.filled_at or datetime.now(timezone.utc),
+            order_id=str(filled.id),
+        )
+
+    def get_portfolio(self) -> BrokerPortfolio:
+        """Return account cash/buying_power and all open positions."""
+        account = self._client.get_account()
+        positions = self._client.get_all_positions()
+        return BrokerPortfolio(
+            cash=float(account.cash or 0),
+            buying_power=float(account.buying_power or 0),
+            positions=[
+                BrokerPosition(
+                    symbol=p.symbol,
+                    qty=float(p.qty or 0),
+                    avg_cost=float(p.avg_entry_price or 0),
+                    current_price=float(p.current_price) if p.current_price else None,
+                )
+                for p in positions
+            ],
+        )
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
+    def _wait_for_fill(self, order_id: str, max_iterations: int = 50, sleep_s: float = 0.3):
+        """Poll get_order_by_id() until status == FILLED.
+
+        50 iterations × 0.3s = 15s timeout.
+        Raises TimeoutError if order does not fill in time (e.g. outside market hours).
+        """
+        for _ in range(max_iterations):
+            order = self._client.get_order_by_id(order_id)
+            if order.status == OrderStatus.FILLED:
+                return order
+            time.sleep(sleep_s)
+        raise TimeoutError(
+            f"Order {order_id} did not fill within {max_iterations * sleep_s}s. "
+            "Alpaca paper trading only fills during market hours (9:30am–4pm ET)."
+        )
