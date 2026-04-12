@@ -44,7 +44,7 @@ class AlpacaClient(BrokerClient):
             symbol=symbol,
             side=side,
             qty=float(filled.filled_qty or qty),
-            fill_price=float(filled.filled_avg_price),
+            fill_price=float(filled.filled_avg_price or 0.0),
             fill_time=filled.filled_at or datetime.now(timezone.utc),
             order_id=str(filled.id),
         )
