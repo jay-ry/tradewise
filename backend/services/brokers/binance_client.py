@@ -81,13 +81,13 @@ class BinanceClient(BrokerClient):
         positions = [
             BrokerPosition(
                 symbol=b["asset"].lower(),
-                qty=float(b["free"]) + float(b["locked"]),
+                qty=float(b["free"]),   # Only free balance; locked funds are committed to open orders
                 avg_cost=0.0,     # Binance does not provide cost basis; Phase 10 resolves
                 current_price=None,
             )
             for b in balances
             if b["asset"] != "USDT"
-            and (float(b["free"]) + float(b["locked"])) > 0
+            and float(b["free"]) > 0
         ]
 
         return BrokerPortfolio(
