@@ -118,8 +118,10 @@ def _map_broker_error(e: Exception) -> HTTPException:
 def execute_buy(conn: sqlite3.Connection, req: BuyRequest) -> dict:
     from services.brokers.factory import get_broker  # lazy import — Phase 8 creates this
     broker = get_broker(req.asset_type)
+    # Normalize crypto symbol: Binance ticker ("bnb") → CoinGecko ID ("binancecoin")
+    symbol = _BINANCE_TO_COINGECKO.get(req.symbol.lower(), req.symbol) if req.asset_type == "crypto" else req.symbol
     try:
-        fill = broker.place_order(req.symbol, "buy", req.quantity)
+        fill = broker.place_order(symbol, "buy", req.quantity)
     except (APIError, BinanceAPIException) as e:
         raise _map_broker_error(e)
     try:
@@ -150,8 +152,10 @@ def execute_buy(conn: sqlite3.Connection, req: BuyRequest) -> dict:
 def execute_sell(conn: sqlite3.Connection, req: SellRequest) -> dict:
     from services.brokers.factory import get_broker  # lazy import — Phase 8 creates this
     broker = get_broker(req.asset_type)
+    # Normalize crypto symbol: Binance ticker ("bnb") → CoinGecko ID ("binancecoin")
+    symbol = _BINANCE_TO_COINGECKO.get(req.symbol.lower(), req.symbol) if req.asset_type == "crypto" else req.symbol
     try:
-        fill = broker.place_order(req.symbol, "sell", req.quantity)
+        fill = broker.place_order(symbol, "sell", req.quantity)
     except (APIError, BinanceAPIException) as e:
         raise _map_broker_error(e)
     try:
