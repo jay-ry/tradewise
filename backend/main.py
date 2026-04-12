@@ -1,8 +1,14 @@
+import os
 from contextlib import asynccontextmanager
+from dotenv import load_dotenv
+load_dotenv(dotenv_path="../.env")
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from db.database import init_db
 from routers import portfolio, market, trades as trades_router, ai
+
+ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -13,10 +19,10 @@ app = FastAPI(title="TradeWise API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 app.include_router(portfolio.router)
