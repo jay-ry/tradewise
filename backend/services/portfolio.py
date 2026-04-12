@@ -5,7 +5,6 @@ from fastapi import HTTPException
 
 from models.schemas import BuyRequest, SellRequest
 from services.market_data import get_stock_price, get_crypto_price
-from services.brokers.factory import get_broker
 from services.brokers.base import OrderFill
 from alpaca.common.exceptions import APIError
 from binance.exceptions import BinanceAPIException
@@ -117,6 +116,7 @@ def _map_broker_error(e: Exception) -> HTTPException:
 # ---------------------------------------------------------------------------
 
 def execute_buy(conn: sqlite3.Connection, req: BuyRequest) -> dict:
+    from services.brokers.factory import get_broker  # lazy import — Phase 8 creates this
     broker = get_broker(req.asset_type)
     try:
         fill = broker.place_order(req.symbol, "buy", req.quantity)
@@ -148,6 +148,7 @@ def execute_buy(conn: sqlite3.Connection, req: BuyRequest) -> dict:
 # ---------------------------------------------------------------------------
 
 def execute_sell(conn: sqlite3.Connection, req: SellRequest) -> dict:
+    from services.brokers.factory import get_broker  # lazy import — Phase 8 creates this
     broker = get_broker(req.asset_type)
     try:
         fill = broker.place_order(req.symbol, "sell", req.quantity)
@@ -206,6 +207,7 @@ def _get_avg_cost_from_trades(conn: sqlite3.Connection, symbol: str) -> float:
 # ---------------------------------------------------------------------------
 
 def get_portfolio(conn: sqlite3.Connection) -> dict:
+    from services.brokers.factory import get_broker  # lazy import — Phase 8 creates this
     errors = {}
 
     # --- Alpaca (stocks) ---

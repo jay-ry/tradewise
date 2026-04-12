@@ -145,7 +145,7 @@ def test_get_portfolio_merges_both_brokers():
         _make_binance_position(symbol="btc", qty=0.1, avg_cost=50000.0, current_price=60000.0)
     ])
 
-    with patch("services.portfolio.get_broker", side_effect=_make_mock_get_broker(alpaca, binance)):
+    with patch("services.brokers.factory.get_broker", side_effect=_make_mock_get_broker(alpaca, binance)):
         result = get_portfolio(conn)
 
     assert len(result["holdings"]) == 2, (
@@ -163,7 +163,7 @@ def test_cash_is_sum_of_both_brokers():
     alpaca = _make_alpaca_portfolio(buying_power=5000.0, positions=[])
     binance = _make_binance_portfolio(buying_power=3000.0, positions=[])
 
-    with patch("services.portfolio.get_broker", side_effect=_make_mock_get_broker(alpaca, binance)):
+    with patch("services.brokers.factory.get_broker", side_effect=_make_mock_get_broker(alpaca, binance)):
         result = get_portfolio(conn)
 
     assert result["cash"] == 8000.0, (
@@ -185,7 +185,7 @@ def test_holdings_contain_both_asset_types():
         _make_binance_position(symbol="btc")
     ])
 
-    with patch("services.portfolio.get_broker", side_effect=_make_mock_get_broker(alpaca, binance)):
+    with patch("services.brokers.factory.get_broker", side_effect=_make_mock_get_broker(alpaca, binance)):
         result = get_portfolio(conn)
 
     asset_types = [h["asset_type"] for h in result["holdings"]]
@@ -211,7 +211,7 @@ def test_realized_pl_from_trades_table():
     alpaca = _make_alpaca_portfolio(buying_power=5000.0, positions=[])
     binance = _make_binance_portfolio(buying_power=3000.0, positions=[])
 
-    with patch("services.portfolio.get_broker", side_effect=_make_mock_get_broker(alpaca, binance)):
+    with patch("services.brokers.factory.get_broker", side_effect=_make_mock_get_broker(alpaca, binance)):
         result = get_portfolio(conn)
 
     assert result["total_realized_pl"] == 50.0, (
@@ -241,7 +241,7 @@ def test_alpaca_down_returns_partial_data():
             return mock_alpaca
         return mock_binance
 
-    with patch("services.portfolio.get_broker", side_effect=side_effect), \
+    with patch("services.brokers.factory.get_broker", side_effect=side_effect), \
          patch("services.portfolio.get_crypto_price", return_value=50000.0):
         result = get_portfolio(conn)
 
@@ -284,7 +284,7 @@ def test_binance_down_returns_partial_data():
             return mock_alpaca
         return mock_binance
 
-    with patch("services.portfolio.get_broker", side_effect=side_effect):
+    with patch("services.brokers.factory.get_broker", side_effect=side_effect):
         result = get_portfolio(conn)
 
     assert result["cash"] == 5000.0, (
@@ -323,7 +323,7 @@ def test_both_brokers_down_returns_empty_with_errors():
             return mock_alpaca
         return mock_binance
 
-    with patch("services.portfolio.get_broker", side_effect=side_effect):
+    with patch("services.brokers.factory.get_broker", side_effect=side_effect):
         result = get_portfolio(conn)
 
     assert result["cash"] == 0.0, (
