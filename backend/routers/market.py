@@ -26,12 +26,12 @@ def _binance_limit(period: str, interval: str) -> int:
 
 
 def _get_crypto_history_from_binance(symbol: str, period: str, interval: str) -> dict:
-    """Fetch OHLCV klines from Binance public API for a crypto-USD symbol."""
+    """Fetch OHLC klines from Binance public API for a crypto-USD symbol."""
+    import datetime
     binance_pair = _CRYPTO_USD_TO_BINANCE.get(symbol.upper())
     if not binance_pair:
         raise HTTPException(status_code=404, detail=f"Unknown crypto symbol: {symbol}")
     limit = _binance_limit(period, interval)
-    # Binance interval format matches frontend (1h, 4h, 1d etc.)
     resp = httpx.get(
         f"{BINANCE_BASE}/klines",
         params={"symbol": binance_pair, "interval": interval, "limit": limit},
@@ -43,8 +43,11 @@ def _get_crypto_history_from_binance(symbol: str, period: str, interval: str) ->
     klines = resp.json()
     data = [
         {
-            "time": __import__("datetime").datetime.fromtimestamp(k[0] / 1000).strftime("%Y-%m-%d %H:%M"),
-            "value": round(float(k[4]), 4),  # close price
+            "time": datetime.datetime.fromtimestamp(k[0] / 1000).strftime("%Y-%m-%d %H:%M"),
+            "open":  round(float(k[1]), 4),
+            "high":  round(float(k[2]), 4),
+            "low":   round(float(k[3]), 4),
+            "close": round(float(k[4]), 4),
         }
         for k in klines
     ]
@@ -89,8 +92,11 @@ def get_price_history(symbol: str, period: str = "7d", interval: str = "1h"):
             raise HTTPException(status_code=404, detail=f"No price history found for symbol: {symbol}")
         data = [
             {
-                "time": ts.strftime("%Y-%m-%d %H:%M"),
-                "value": round(float(row["Close"]), 4)
+                "time":  ts.strftime("%Y-%m-%d %H:%M"),
+                "open":  round(float(row["Open"]),  4),
+                "high":  round(float(row["High"]),  4),
+                "low":   round(float(row["Low"]),   4),
+                "close": round(float(row["Close"]), 4),
             }
             for ts, row in hist.iterrows()
         ]

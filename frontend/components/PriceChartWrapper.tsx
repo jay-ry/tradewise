@@ -1,9 +1,7 @@
 'use client';
 import dynamic from 'next/dynamic';
-import type { PricePoint } from '@/lib/api';
+import type { CandlePoint } from '@/lib/api';
 
-// dynamic() with ssr:false MUST be called inside a 'use client' component
-// Placing this in a Server Component causes: "Error: dynamic ssr: false is not allowed"
 const PriceChartInner = dynamic(() => import('./PriceChart'), {
   ssr: false,
   loading: () => (
@@ -12,11 +10,12 @@ const PriceChartInner = dynamic(() => import('./PriceChart'), {
 });
 
 interface PriceChartWrapperProps {
-  data: PricePoint[];
+  data: CandlePoint[];
+  liveCandle?: CandlePoint;
   symbol?: string;
   isLoading?: boolean;
 }
 
-export default function PriceChartWrapper({ data, symbol, isLoading }: PriceChartWrapperProps) {
-  return <PriceChartInner data={data} symbol={symbol} isLoading={isLoading} />;
+export default function PriceChartWrapper({ data, liveCandle, symbol, isLoading }: PriceChartWrapperProps) {
+  return <PriceChartInner data={data} liveCandle={liveCandle} symbol={symbol} isLoading={isLoading} />;
 }

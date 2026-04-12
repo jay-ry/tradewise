@@ -1,19 +1,26 @@
 'use client';
-import { createChart, LineSeries, ColorType } from 'lightweight-charts';
-import type { UTCTimestamp } from 'lightweight-charts';
+import { createChart, CandlestickSeries, ColorType } from 'lightweight-charts';
+import type { UTCTimestamp, ISeriesApi } from 'lightweight-charts';
 import { useEffect, useRef } from 'react';
-import type { PricePoint } from '@/lib/api';
+import type { CandlePoint } from '@/lib/api';
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface PriceChartProps {
-  data: PricePoint[];
+  data: CandlePoint[];
+  liveCandle?: CandlePoint;
   symbol?: string;
   isLoading?: boolean;
 }
 
-export default function PriceChart({ data, symbol, isLoading }: PriceChartProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
+function toTs(time: string): UTCTimestamp {
+  return (new Date(time.replace(' ', 'T')).getTime() / 1000) as UTCTimestamp;
+}
 
+export default function PriceChart({ data, liveCandle, symbol, isLoading }: PriceChartProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+
+  // Build/rebuild chart when historical data changes
   useEffect(() => {
     if (isLoading || !containerRef.current) return;
 
@@ -32,42 +39,48 @@ export default function PriceChart({ data, symbol, isLoading }: PriceChartProps)
         vertLine: { color: 'rgba(255,255,255,0.2)' },
         horzLine: { color: 'rgba(255,255,255,0.2)' },
       },
-      timeScale: {
-        timeVisible: true,
-        secondsVisible: false,
-      },
+      timeScale: { timeVisible: true, secondsVisible: false },
     });
 
-    // v5 API: addSeries(SeriesClass, opts) — NOT addLineSeries() which was v4
-    const series = chart.addSeries(LineSeries, {
-      color: '#2962FF',
-      lineWidth: 2,
+    const series = chart.addSeries(CandlestickSeries, {
+      upColor:          '#26a69a',
+      downColor:        '#ef5350',
+      borderUpColor:    '#26a69a',
+      borderDownColor:  '#ef5350',
+      wickUpColor:      '#26a69a',
+      wickDownColor:    '#ef5350',
     });
+    seriesRef.current = series;
 
     if (data.length > 0) {
-      // Backend returns "YYYY-MM-DD HH:MM" strings; lightweight-charts v5 requires
-      // Unix timestamps (seconds) for intraday data — convert here.
-      const chartData = data.map((d) => ({
-        time: (new Date(d.time.replace(' ', 'T')).getTime() / 1000) as UTCTimestamp,
-        value: d.value,
-      }));
-      series.setData(chartData);
+      series.setData(data.map(d => ({ time: toTs(d.time), open: d.open, high: d.high, low: d.low, close: d.close })));
       chart.timeScale().fitContent();
     }
 
-    // ResizeObserver tracks the container itself — catches layout changes (e.g. 2-col → full-width)
-    // that window resize events miss.
     const ro = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width;
-      if (width) chart.applyOptions({ width });
+      const w = entries[0]?.contentRect.width;
+      if (w) chart.applyOptions({ width: w });
     });
     ro.observe(containerRef.current);
 
     return () => {
       ro.disconnect();
       chart.remove();
+      seriesRef.current = null;
     };
-  }, [data, isLoading]); // Re-runs when data changes (i.e., when user selects a different asset)
+  }, [data, isLoading]);
+
+  // Live tick — update only the current candle, no full redraw
+  useEffect(() => {
+    if (!liveCandle || !seriesRef.current) return;
+    seriesRef.current.update({
+      time:  toTs(liveCandle.time),
+      open:  liveCandle.open,
+      high:  liveCandle.high,
+      low:   liveCandle.low,
+      close: liveCandle.close,
+    });
+  }, [liveCandle]);
 
   if (isLoading) {
     return (
@@ -81,15 +94,10 @@ export default function PriceChart({ data, symbol, isLoading }: PriceChartProps)
   if (data.length === 0) {
     return (
       <div className="flex items-center justify-center h-[300px] text-sm text-gray-400 bg-gray-900/30 rounded-lg border border-gray-800">
-        {symbol ? `Loading ${symbol} price chart…` : 'Select an asset to view its price chart'}
+        {symbol ? `Loading ${symbol} chart…` : 'Select an asset to view its chart'}
       </div>
     );
   }
 
-  return (
-    <div
-      ref={containerRef}
-      className="w-full h-[360px] rounded-lg overflow-hidden"
-    />
-  );
+  return <div ref={containerRef} className="w-full h-[360px] rounded-lg overflow-hidden" />;
 }

@@ -77,6 +77,14 @@ export interface PricePoint {
   value: number;
 }
 
+export interface CandlePoint {
+  time: string;   // "YYYY-MM-DD HH:MM"
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
 export interface PLPoint {
   timestamp: string;   // ISO datetime string from pl_history
   total_value: number;
@@ -94,7 +102,7 @@ export async function getPriceHistory(
   symbol: string,
   period: string = '7d',
   interval: string = '1h'
-): Promise<PricePoint[]> {
+): Promise<CandlePoint[]> {
   const params = new URLSearchParams({ period, interval });
   const res = await fetch(`${API_URL}/market/history/${encodeURIComponent(symbol)}?${params}`);
   if (!res.ok) {
@@ -102,7 +110,7 @@ export async function getPriceHistory(
     return [];
   }
   const json = await res.json();
-  return json.data as PricePoint[];
+  return json.data as CandlePoint[];
 }
 
 /**
