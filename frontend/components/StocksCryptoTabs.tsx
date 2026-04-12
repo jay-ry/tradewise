@@ -2,13 +2,16 @@
 import { useState } from 'react';
 import StocksPanel from './StocksPanel';
 import CryptoPanel from './CryptoPanel';
+import type { StockQuote, CryptoQuote } from '@/lib/api';
 
 interface StocksCryptoTabsProps {
   lastTradeAt: number;
   onRefresh: () => void;
+  stockPrices?: StockQuote[];
+  cryptoPrices?: CryptoQuote[];
 }
 
-export default function StocksCryptoTabs({ lastTradeAt, onRefresh }: StocksCryptoTabsProps) {
+export default function StocksCryptoTabs({ lastTradeAt, onRefresh, stockPrices = [], cryptoPrices = [] }: StocksCryptoTabsProps) {
   const [activeTab, setActiveTab] = useState<'stocks' | 'crypto'>('stocks');
 
   return (
@@ -41,10 +44,10 @@ export default function StocksCryptoTabs({ lastTradeAt, onRefresh }: StocksCrypt
       </div>
 
       <div className={activeTab === 'stocks' ? 'block' : 'hidden'}>
-        <StocksPanel lastTradeAt={lastTradeAt} />
+        <StocksPanel lastTradeAt={lastTradeAt} livePrices={stockPrices} />
       </div>
       <div className={activeTab === 'crypto' ? 'block' : 'hidden'}>
-        <CryptoPanel lastTradeAt={lastTradeAt} />
+        <CryptoPanel lastTradeAt={lastTradeAt} livePrices={cryptoPrices} />
       </div>
     </div>
   );

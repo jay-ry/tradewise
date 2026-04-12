@@ -1,30 +1,52 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import PriceChartWrapper from './PriceChartWrapper';
 import { getPriceHistory, getPortfolio } from '@/lib/api';
-import type { PricePoint, Holding } from '@/lib/api';
+import type { PricePoint, Holding, StockQuote } from '@/lib/api';
 import { DEFAULT_STOCKS } from '@/lib/constants';
 
 const STOCK_ASSETS = [...DEFAULT_STOCKS].map(symbol => ({ symbol, name: symbol }));
 
+function nowLabel(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 interface StocksPanelProps {
   lastTradeAt: number;
+  livePrices?: StockQuote[];
 }
 
-export default function StocksPanel({ lastTradeAt }: StocksPanelProps) {
+export default function StocksPanel({ lastTradeAt, livePrices = [] }: StocksPanelProps) {
   const [selectedSymbol, setSelectedSymbol] = useState<string>(STOCK_ASSETS[0].symbol);
   const [priceHistory, setPriceHistory] = useState<PricePoint[]>([]);
   const [holdings, setHoldings] = useState<Holding[]>([]);
   const [loading, setLoading] = useState(false);
+  const lastLiveTs = useRef<string>('');
 
   useEffect(() => {
     if (!selectedSymbol) return;
     setLoading(true);
+    lastLiveTs.current = '';
     getPriceHistory(selectedSymbol, '7d', '1h')
       .then(setPriceHistory)
       .finally(() => setLoading(false));
   }, [selectedSymbol]);
+
+  // Append live price point when WebSocket pushes an update for the selected symbol
+  useEffect(() => {
+    if (!livePrices.length) return;
+    const quote = livePrices.find(q => q.symbol === selectedSymbol);
+    if (!quote) return;
+    const label = nowLabel();
+    if (label === lastLiveTs.current) return; // same minute — skip duplicate
+    lastLiveTs.current = label;
+    setPriceHistory(prev => {
+      if (!prev.length) return prev;
+      return [...prev, { time: label, value: quote.price }];
+    });
+  }, [livePrices, selectedSymbol]);
 
   useEffect(() => {
     getPortfolio()

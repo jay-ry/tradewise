@@ -234,11 +234,16 @@ export default function DashboardPage() {
           <section>
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Markets</p>
             <div className="flex flex-col gap-4">
-              <StocksCryptoTabs lastTradeAt={lastTradeAt} onRefresh={() => {
-                getStocks(DEFAULT_STOCKS).then(setStocks).catch(() => {});
-                getCrypto(DEFAULT_CRYPTO).then(setCrypto).catch(() => {});
-                setLastTradeAt(Date.now());
-              }} />
+              <StocksCryptoTabs
+                lastTradeAt={lastTradeAt}
+                stockPrices={stocks}
+                cryptoPrices={crypto}
+                onRefresh={() => {
+                  getStocks(DEFAULT_STOCKS).then(setStocks).catch(() => {});
+                  getCrypto(DEFAULT_CRYPTO).then(setCrypto).catch(() => {});
+                  setLastTradeAt(Date.now());
+                }}
+              />
               <div className="rounded-xl border border-border bg-card p-4">
                 <PLChartContainer lastTradeAt={lastTradeAt} />
               </div>

@@ -1,8 +1,8 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import PriceChartWrapper from './PriceChartWrapper';
 import { getPriceHistory, getPortfolio } from '@/lib/api';
-import type { PricePoint, Holding } from '@/lib/api';
+import type { PricePoint, Holding, CryptoQuote } from '@/lib/api';
 import { DEFAULT_CRYPTO, CRYPTO_DISPLAY } from '@/lib/constants';
 
 const COIN_NAMES: Record<string, string> = {
@@ -16,26 +16,52 @@ const COIN_NAMES: Record<string, string> = {
 // Map CoinGecko IDs to yfinance-format symbols for price history API
 const CRYPTO_ASSETS = [...DEFAULT_CRYPTO].map(id => ({
   symbol: `${CRYPTO_DISPLAY[id]}-USD`,
+  coinId: id,
   name: COIN_NAMES[id] ?? CRYPTO_DISPLAY[id],
 }));
 
-interface CryptoPanelProps {
-  lastTradeAt: number;
+function nowLabel(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function CryptoPanel({ lastTradeAt }: CryptoPanelProps) {
+interface CryptoPanelProps {
+  lastTradeAt: number;
+  livePrices?: CryptoQuote[];
+}
+
+export default function CryptoPanel({ lastTradeAt, livePrices = [] }: CryptoPanelProps) {
   const [selectedSymbol, setSelectedSymbol] = useState<string>(CRYPTO_ASSETS[0].symbol);
   const [priceHistory, setPriceHistory] = useState<PricePoint[]>([]);
   const [holdings, setHoldings] = useState<Holding[]>([]);
   const [loading, setLoading] = useState(false);
+  const lastLiveTs = useRef<string>('');
 
   useEffect(() => {
     if (!selectedSymbol) return;
     setLoading(true);
+    lastLiveTs.current = '';
     getPriceHistory(selectedSymbol, '7d', '1h')
       .then(setPriceHistory)
       .finally(() => setLoading(false));
   }, [selectedSymbol]);
+
+  // Append live price point when WebSocket pushes an update for the selected coin
+  useEffect(() => {
+    if (!livePrices.length) return;
+    const asset = CRYPTO_ASSETS.find(a => a.symbol === selectedSymbol);
+    if (!asset) return;
+    const quote = livePrices.find(q => q.symbol === asset.coinId);
+    if (!quote) return;
+    const label = nowLabel();
+    if (label === lastLiveTs.current) return; // same minute — skip duplicate
+    lastLiveTs.current = label;
+    setPriceHistory(prev => {
+      if (!prev.length) return prev;
+      return [...prev, { time: label, value: quote.price }];
+    });
+  }, [livePrices, selectedSymbol]);
 
   useEffect(() => {
     getPortfolio()
