@@ -66,5 +66,9 @@ def init_db():
 
         INSERT OR IGNORE INTO portfolio (id, cash) VALUES (1, 10000.0);
     """)
+    # Safe migration: add order_id column to trades if not present
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(trades)").fetchall()]
+    if "order_id" not in cols:
+        conn.execute("ALTER TABLE trades ADD COLUMN order_id TEXT")
     conn.commit()
     conn.close()

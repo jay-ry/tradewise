@@ -25,7 +25,7 @@ def sell(req: SellRequest, db: DBDep):
 def get_trade_history(db: DBDep):
     rows = db.execute(
         """SELECT id, symbol, asset_type, action,
-                  qty AS quantity, price, total, realized_pl, timestamp
+                  qty AS quantity, price, total, realized_pl, timestamp, order_id
            FROM trades
            ORDER BY timestamp DESC"""
     ).fetchall()

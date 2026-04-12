@@ -40,6 +40,7 @@ class TradeOut(BaseModel):
     total: float
     realized_pl: Optional[float]
     timestamp: str
+    order_id: Optional[str] = None
 
 
 class HoldingOut(BaseModel):
