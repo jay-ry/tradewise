@@ -261,14 +261,21 @@ def get_portfolio(conn: sqlite3.Connection) -> dict:
 
     # Crypto positions from Binance (BrokerPosition dataclass attributes)
     # BinanceClient returns lowercase symbols (e.g. "btc", "eth").
-    # Skip positions not in _BINANCE_TO_COINGECKO — unsupported coins and dust
-    # can't be priced and add no value to the portfolio view.
+    # Only include positions the user actually bought through TradeWise (has a buy
+    # record in the local trades table). This filters out Binance Testnet pre-loaded
+    # balances and unsupported coins that can't be priced.
     if binance_portfolio is not None:
         for p in binance_portfolio.positions:
             ticker = p.symbol  # lowercase, e.g. "btc"
             coingecko_id = _BINANCE_TO_COINGECKO.get(ticker)
             if coingecko_id is None:
                 continue  # unsupported coin — skip
+            has_local_trades = conn.execute(
+                "SELECT 1 FROM trades WHERE symbol=? AND asset_type='crypto' AND action='buy' LIMIT 1",
+                (ticker,)
+            ).fetchone()
+            if not has_local_trades:
+                continue  # never bought through TradeWise — skip testnet pre-loaded balance
             qty = float(p.qty)
 
             # Resolve avg_cost from local trades table (Binance doesn't provide cost basis)

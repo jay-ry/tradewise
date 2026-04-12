@@ -66,6 +66,16 @@ def _make_conn() -> sqlite3.Connection:
     return conn
 
 
+def _seed_crypto_buy(conn: sqlite3.Connection, symbol: str = "btc", qty: float = 0.1, price: float = 50000.0):
+    """Seed a crypto buy trade so the holding passes the TradeWise-purchased filter."""
+    conn.execute(
+        """INSERT INTO trades (symbol, asset_type, action, qty, price, total, timestamp)
+           VALUES (?, 'crypto', 'buy', ?, ?, ?, datetime('now'))""",
+        (symbol, qty, price, qty * price),
+    )
+    conn.commit()
+
+
 # ---------------------------------------------------------------------------
 # Mock broker portfolio objects (mirroring BrokerPortfolio / BrokerPosition
 # dataclasses from services.brokers.base)
@@ -138,6 +148,7 @@ def _make_mock_get_broker(alpaca_portfolio, binance_portfolio):
 def test_get_portfolio_merges_both_brokers():
     """Holdings must contain positions from both Alpaca (stocks) and Binance (crypto)."""
     conn = _make_conn()
+    _seed_crypto_buy(conn, "btc")
     alpaca = _make_alpaca_portfolio(buying_power=5000.0, positions=[
         _make_alpaca_position(symbol="AAPL", qty=10.0, avg_cost=150.0, current_price=160.0)
     ])
@@ -178,6 +189,7 @@ def test_cash_is_sum_of_both_brokers():
 def test_holdings_contain_both_asset_types():
     """Holdings list must include entries with asset_type 'stocks' and 'crypto'."""
     conn = _make_conn()
+    _seed_crypto_buy(conn, "btc")
     alpaca = _make_alpaca_portfolio(buying_power=5000.0, positions=[
         _make_alpaca_position(symbol="AAPL")
     ])
@@ -226,6 +238,7 @@ def test_realized_pl_from_trades_table():
 def test_alpaca_down_returns_partial_data():
     """If Alpaca raises, cash = Binance cash only, holdings = Binance only, errors.alpaca set."""
     conn = _make_conn()
+    _seed_crypto_buy(conn, "btc")
 
     mock_alpaca = MagicMock()
     mock_alpaca.get_portfolio.side_effect = ConnectionError("timeout")
