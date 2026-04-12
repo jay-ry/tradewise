@@ -5,6 +5,9 @@ from fastapi import HTTPException
 
 from models.schemas import BuyRequest, SellRequest
 from services.market_data import get_stock_price, get_crypto_price
+from services.brokers.factory import get_broker
+from alpaca.common.exceptions import APIError
+from binance.exceptions import BinanceAPIException
 
 UTC = timezone.utc
 
@@ -51,73 +54,40 @@ def _write_pl_snapshot(conn: sqlite3.Connection) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Broker error mapping
+# ---------------------------------------------------------------------------
+
+def _map_broker_error(e: Exception) -> HTTPException:
+    """Map broker SDK exceptions to HTTP responses."""
+    if isinstance(e, APIError):
+        if e.status_code in (403, 422):
+            return HTTPException(status_code=400, detail=f"Order rejected: {e}")
+        return HTTPException(status_code=503, detail=f"Broker error: {e}")
+    if isinstance(e, BinanceAPIException):
+        client_errors = {-1121, -2010, -1013}
+        if e.code in client_errors:
+            return HTTPException(status_code=400, detail=f"Order rejected: {e.message}")
+        return HTTPException(status_code=503, detail=f"Broker error: {e.message}")
+    return HTTPException(status_code=503, detail=f"Broker error: {e}")
+
+
+# ---------------------------------------------------------------------------
 # Buy
 # ---------------------------------------------------------------------------
 
 def execute_buy(conn: sqlite3.Connection, req: BuyRequest) -> dict:
+    broker = get_broker(req.asset_type)
     try:
-        with conn:
-            cash_row = conn.execute("SELECT cash FROM portfolio WHERE id=1").fetchone()
-            cash = cash_row["cash"]
-            cost = req.quantity * req.price
-
-            if cost > cash:
-                raise ValueError(
-                    f"Insufficient cash. Required: ${cost:.2f}, Available: ${cash:.2f}"
-                )
-
-            conn.execute(
-                "UPDATE portfolio SET cash = cash - ? WHERE id=1", (cost,)
-            )
-
-            holding = conn.execute(
-                "SELECT qty, avg_cost FROM holdings WHERE symbol=? AND asset_type=?",
-                (req.symbol, req.asset_type),
-            ).fetchone()
-
-            if holding:
-                new_qty = holding["qty"] + req.quantity
-                new_avg = _calc_avg_cost(holding["qty"], holding["avg_cost"], req.quantity, req.price)
-                conn.execute(
-                    "UPDATE holdings SET qty=?, avg_cost=? WHERE symbol=? AND asset_type=?",
-                    (new_qty, new_avg, req.symbol, req.asset_type),
-                )
-            else:
-                conn.execute(
-                    "INSERT INTO holdings (symbol, asset_type, qty, avg_cost) VALUES (?, ?, ?, ?)",
-                    (req.symbol, req.asset_type, req.quantity, req.price),
-                )
-
-            conn.execute(
-                """INSERT INTO trades (symbol, asset_type, action, qty, price, total, timestamp)
-                   VALUES (?, ?, 'buy', ?, ?, ?, ?)""",
-                (
-                    req.symbol,
-                    req.asset_type,
-                    req.quantity,
-                    req.price,
-                    cost,
-                    datetime.now(UTC).isoformat(),
-                ),
-            )
-
-            _write_pl_snapshot(conn)
-
-            remaining_cash = conn.execute(
-                "SELECT cash FROM portfolio WHERE id=1"
-            ).fetchone()["cash"]
-
-        return {
-            "status": "ok",
-            "symbol": req.symbol,
-            "quantity": req.quantity,
-            "price": req.price,
-            "total_cost": cost,
-            "remaining_cash": remaining_cash,
-        }
-
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        fill = broker.place_order(req.symbol, "buy", req.quantity)
+    except (APIError, BinanceAPIException, Exception) as e:
+        raise _map_broker_error(e)
+    return {
+        "status": "ok",
+        "symbol": fill.symbol,
+        "quantity": fill.qty,
+        "fill_price": fill.fill_price,
+        "order_id": fill.order_id,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -125,81 +95,18 @@ def execute_buy(conn: sqlite3.Connection, req: BuyRequest) -> dict:
 # ---------------------------------------------------------------------------
 
 def execute_sell(conn: sqlite3.Connection, req: SellRequest) -> dict:
+    broker = get_broker(req.asset_type)
     try:
-        with conn:
-            holding = conn.execute(
-                "SELECT qty, avg_cost FROM holdings WHERE symbol=? AND asset_type=?",
-                (req.symbol, req.asset_type),
-            ).fetchone()
-
-            if not holding:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"No holding found for {req.symbol}",
-                )
-
-            held_qty = holding["qty"]
-            avg_cost = holding["avg_cost"]
-
-            if req.quantity > held_qty:
-                raise ValueError(
-                    f"Insufficient shares. Held: {held_qty}, Requested: {req.quantity}"
-                )
-
-            realized_pl = _calc_realized_pl(req.price, avg_cost, req.quantity)
-            proceeds = req.quantity * req.price
-            new_qty = held_qty - req.quantity
-
-            if new_qty == 0:
-                conn.execute(
-                    "DELETE FROM holdings WHERE symbol=? AND asset_type=?",
-                    (req.symbol, req.asset_type),
-                )
-            else:
-                conn.execute(
-                    "UPDATE holdings SET qty=? WHERE symbol=? AND asset_type=?",
-                    (new_qty, req.symbol, req.asset_type),
-                )
-
-            conn.execute(
-                "UPDATE portfolio SET cash = cash + ? WHERE id=1", (proceeds,)
-            )
-
-            conn.execute(
-                """INSERT INTO trades
-                   (symbol, asset_type, action, qty, price, total, realized_pl, timestamp)
-                   VALUES (?, ?, 'sell', ?, ?, ?, ?, ?)""",
-                (
-                    req.symbol,
-                    req.asset_type,
-                    req.quantity,
-                    req.price,
-                    proceeds,
-                    realized_pl,
-                    datetime.now(UTC).isoformat(),
-                ),
-            )
-
-            _write_pl_snapshot(conn)
-
-            remaining_cash = conn.execute(
-                "SELECT cash FROM portfolio WHERE id=1"
-            ).fetchone()["cash"]
-
-        return {
-            "status": "ok",
-            "symbol": req.symbol,
-            "quantity": req.quantity,
-            "price": req.price,
-            "proceeds": proceeds,
-            "realized_pl": realized_pl,
-            "remaining_cash": remaining_cash,
-        }
-
-    except HTTPException:
-        raise
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        fill = broker.place_order(req.symbol, "sell", req.quantity)
+    except (APIError, BinanceAPIException, Exception) as e:
+        raise _map_broker_error(e)
+    return {
+        "status": "ok",
+        "symbol": fill.symbol,
+        "quantity": fill.qty,
+        "fill_price": fill.fill_price,
+        "order_id": fill.order_id,
+    }
 
 
 # ---------------------------------------------------------------------------
