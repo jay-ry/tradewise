@@ -167,9 +167,9 @@ Plans:
   5. Human can verify: place a buy via API and see the order appear in Alpaca Paper or Binance Testnet dashboard
 **Plans**: 3 plans
 Plans:
-- [ ] 09-01-PLAN.md — Update BuyRequest/SellRequest schemas (remove price field); update execute_buy/execute_sell to call get_broker() + place_order()
-- [ ] 09-02-PLAN.md — Write-through trade log: INSERT fill into SQLite trades table after each broker fill; update P&L snapshot logic
-- [ ] 09-03-PLAN.md — Human verify checkpoint: place stock buy on Alpaca Paper, place crypto buy on Binance Testnet, confirm orders appear in broker dashboards
+- [x] 09-01-PLAN.md — Update BuyRequest/SellRequest schemas (remove price field); update execute_buy/execute_sell to call get_broker() + place_order()
+- [x] 09-02-PLAN.md — Write-through trade log: INSERT fill into SQLite trades table after each broker fill; update P&L snapshot logic
+- [x] 09-03-PLAN.md — Human verify checkpoint: place stock buy on Alpaca Paper, place crypto buy on Binance Testnet, confirm orders appear in broker dashboards
 
 ### Phase 10: Portfolio Sync from Broker APIs
 **Goal**: GET /portfolio reflects live broker account state — Alpaca cash + positions for stocks, Binance USDT + coin balances for crypto. P&L calculated from local trade log.

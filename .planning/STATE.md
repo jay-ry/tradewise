@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 8 complete — verified 2026-04-12
-last_updated: "2026-04-12T10:30:00.000Z"
-last_activity: 2026-04-12 -- Phase 08 complete — broker abstraction layer verified
+stopped_at: Phase 9 complete — verified 2026-04-12
+last_updated: "2026-04-12T11:00:00.000Z"
+last_activity: 2026-04-12 -- Phase 09 complete — broker trade execution verified
 progress:
   total_phases: 11
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 36
-  completed_plans: 24
-  percent: 67
+  completed_plans: 27
+  percent: 75
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: TRADEWISE_PLAN.md (the full spec)
 
 **Core value:** Paper trading simulator with real market data and AI mentor — no login, land and trade immediately.
-**Current focus:** Phase 09 — next phase
+**Current focus:** Phase 10 — next phase
 
 ## Current Position
 
-Phase: 08 (broker-abstraction-layer) — COMPLETE
+Phase: 09 (trade-execution-via-external-apis) — COMPLETE
 Plan: 3 of 3
-Status: Phase 08 complete — ready for Phase 09
-Last activity: 2026-04-12 -- Phase 08 complete — broker abstraction layer verified
+Status: Phase 09 complete — ready for Phase 10
+Last activity: 2026-04-12 -- Phase 09 complete — broker trade execution verified
 
-Progress: [██████░░░░] 55%
+Progress: [████████░░] 75%
 
 ## Completed Phases
 
@@ -41,6 +41,7 @@ Progress: [██████░░░░] 55%
 | 05 | trade-panel-full-trading-loop | 3/3 | 2026-04-11 |
 | 07 | polish-edge-cases | 4/4 | 2026-04-11 |
 | 08 | broker-abstraction-layer | 3/3 | 2026-04-12 |
+| 09 | trade-execution-via-external-apis | 3/3 | 2026-04-12 |
 
 ## Performance Metrics
 
