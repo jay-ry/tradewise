@@ -151,9 +151,9 @@ Plans:
   5. Unit tests pass for both clients (mocked API responses)
 **Plans**: 3 plans
 Plans:
-- [ ] 08-01-PLAN.md — Install alpaca-py + python-binance; create services/brokers/ package; BrokerClient ABC + OrderFill/BrokerPortfolio types
-- [ ] 08-02-PLAN.md — AlpacaClient implementation (place_order + get_portfolio) + BinanceClient implementation (place_order + get_portfolio)
-- [ ] 08-03-PLAN.md — BrokerFactory + unit tests for both clients with mocked responses
+- [x] 08-01-PLAN.md — Install alpaca-py + python-binance; create services/brokers/ package; BrokerClient ABC + OrderFill/BrokerPortfolio types
+- [x] 08-02-PLAN.md — AlpacaClient implementation (place_order + get_portfolio) + BinanceClient implementation (place_order + get_portfolio)
+- [x] 08-03-PLAN.md — BrokerFactory + unit tests for both clients with mocked responses
 
 ### Phase 9: Trade Execution via External APIs
 **Goal**: POST /trades/buy and POST /trades/sell route through real broker APIs. Actual fill prices come from the exchange. Local SQLite records fills for charting only.
