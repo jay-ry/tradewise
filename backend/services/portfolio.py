@@ -175,62 +175,133 @@ def execute_sell(conn: sqlite3.Connection, req: SellRequest) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Portfolio summary — live unrealized P&L via market data
+# Binance ticker (lowercase) → CoinGecko ID mapping
+# Derived by inverting market_data.COIN_DISPLAY_SYMBOLS and lowercasing keys.
+# BinanceClient returns asset names as lowercase (e.g. "btc" not "BTC").
+# ---------------------------------------------------------------------------
+_BINANCE_TO_COINGECKO: dict[str, str] = {
+    "btc": "bitcoin",
+    "eth": "ethereum",
+    "sol": "solana",
+    "bnb": "binancecoin",
+    "doge": "dogecoin",
+}
+
+
+def _get_avg_cost_from_trades(conn: sqlite3.Connection, symbol: str) -> float:
+    """Weighted average cost of buy fills for a crypto symbol from local trades table."""
+    rows = conn.execute(
+        "SELECT qty, price FROM trades WHERE symbol=? AND asset_type='crypto' AND action='buy'",
+        (symbol,)
+    ).fetchall()
+    if not rows:
+        return 0.0
+    total_cost = sum(r["qty"] * r["price"] for r in rows)
+    total_qty = sum(r["qty"] for r in rows)
+    return total_cost / total_qty if total_qty > 0 else 0.0
+
+
+# ---------------------------------------------------------------------------
+# Portfolio summary — live broker state merged from Alpaca + Binance
 # ---------------------------------------------------------------------------
 
 def get_portfolio(conn: sqlite3.Connection) -> dict:
-    # 1. Cash balance
-    cash_row = conn.execute("SELECT cash FROM portfolio WHERE id=1").fetchone()
-    cash = cash_row["cash"] if cash_row else 10000.0
+    errors = {}
 
-    # 2. All holdings
-    rows = conn.execute(
-        "SELECT symbol, asset_type, qty, avg_cost FROM holdings"
-    ).fetchall()
+    # --- Alpaca (stocks) ---
+    alpaca_portfolio = None
+    try:
+        alpaca_portfolio = get_broker("stocks").get_portfolio()
+    except Exception as e:
+        errors["alpaca"] = f"Alpaca unreachable: {e}"
 
-    # 3. Build enriched holdings list with live prices
+    # --- Binance (crypto) ---
+    binance_portfolio = None
+    try:
+        binance_portfolio = get_broker("crypto").get_portfolio()
+    except Exception as e:
+        errors["binance"] = f"Binance unreachable: {e}"
+
+    # --- Cash: sum of buying_power from both brokers ---
+    cash = 0.0
+    if alpaca_portfolio is not None:
+        cash += float(alpaca_portfolio.buying_power)
+    if binance_portfolio is not None:
+        cash += float(binance_portfolio.buying_power)
+
+    # --- Holdings ---
     holdings_out = []
-    for row in rows:
-        symbol = row["symbol"]
-        asset_type = row["asset_type"]
-        qty = row["qty"]
-        avg_cost = row["avg_cost"]
 
-        try:
-            if asset_type == "stocks":
-                current_price = get_stock_price(symbol)
+    # Stock positions from Alpaca (BrokerPosition dataclass attributes)
+    if alpaca_portfolio is not None:
+        for p in alpaca_portfolio.positions:
+            avg_cost = float(p.avg_cost or 0.0)
+            current_price = float(p.current_price or avg_cost)
+            if avg_cost > 0:
+                unrealized_pl = (current_price - avg_cost) * float(p.qty)
+                unrealized_pl_pct = ((current_price - avg_cost) / avg_cost) * 100
             else:
-                current_price = get_crypto_price(symbol)
-        except ValueError:
-            # Unknown symbol — fall back to avg_cost so the portfolio still loads
-            current_price = avg_cost
+                unrealized_pl = 0.0
+                unrealized_pl_pct = 0.0
+            holdings_out.append({
+                "symbol": p.symbol,
+                "asset_type": "stocks",
+                "qty": float(p.qty),
+                "avg_cost": avg_cost,
+                "current_price": current_price,
+                "unrealized_pl": unrealized_pl,
+                "unrealized_pl_pct": unrealized_pl_pct,
+            })
 
-        unrealized_pl = (current_price - avg_cost) * qty
-        unrealized_pl_pct = (
-            ((current_price - avg_cost) / avg_cost) * 100
-            if avg_cost != 0
-            else 0.0
-        )
+    # Crypto positions from Binance (BrokerPosition dataclass attributes)
+    # BinanceClient returns lowercase symbols (e.g. "btc", "eth")
+    if binance_portfolio is not None:
+        for p in binance_portfolio.positions:
+            ticker = p.symbol  # lowercase, e.g. "btc"
+            coingecko_id = _BINANCE_TO_COINGECKO.get(ticker)
+            qty = float(p.qty)
 
-        holdings_out.append({
-            "symbol": symbol,
-            "asset_type": asset_type,
-            "qty": qty,
-            "avg_cost": avg_cost,
-            "current_price": current_price,
-            "unrealized_pl": unrealized_pl,
-            "unrealized_pl_pct": unrealized_pl_pct,
-        })
+            # Resolve avg_cost from local trades table (Binance doesn't provide cost basis)
+            avg_cost = float(p.avg_cost or 0.0)
+            if avg_cost == 0.0:
+                avg_cost = _get_avg_cost_from_trades(conn, ticker)
 
-    # 4. Totals
+            # Resolve current_price via market_data (Binance account has no price)
+            current_price = float(p.current_price or 0.0) if p.current_price is not None else 0.0
+            if current_price == 0.0 and coingecko_id:
+                try:
+                    current_price = get_crypto_price(coingecko_id)
+                except Exception:
+                    current_price = avg_cost  # fallback to avg_cost
+
+            # Compute unrealized P&L
+            if avg_cost > 0:
+                unrealized_pl = (current_price - avg_cost) * qty
+                unrealized_pl_pct = ((current_price - avg_cost) / avg_cost) * 100
+            else:
+                unrealized_pl = 0.0
+                unrealized_pl_pct = 0.0
+
+            holdings_out.append({
+                "symbol": ticker,
+                "asset_type": "crypto",
+                "qty": qty,
+                "avg_cost": avg_cost,
+                "current_price": current_price,
+                "unrealized_pl": unrealized_pl,
+                "unrealized_pl_pct": unrealized_pl_pct,
+            })
+
+    # --- Totals ---
     total_unrealized = sum(h["unrealized_pl"] for h in holdings_out)
+    holdings_value = sum(h["qty"] * h["current_price"] for h in holdings_out)
+    total_value = cash + holdings_value
 
-    # 5. Realized P&L from all sell trades
+    # --- Realized P&L + win rate from local trades table (unchanged) ---
     total_realized = conn.execute(
         "SELECT COALESCE(SUM(realized_pl), 0.0) FROM trades WHERE action='sell'"
     ).fetchone()[0]
 
-    # 6. Win rate
     all_sells = conn.execute(
         "SELECT COUNT(*) FROM trades WHERE action='sell'"
     ).fetchone()[0]
@@ -239,11 +310,7 @@ def get_portfolio(conn: sqlite3.Connection) -> dict:
     ).fetchone()[0]
     win_rate = (winning_sells / all_sells) if all_sells > 0 else None
 
-    # 7. Total value = cash + market value of all holdings
-    holdings_value = sum(h["qty"] * h["current_price"] for h in holdings_out)
-    total_value = cash + holdings_value
-
-    return {
+    result = {
         "cash": cash,
         "holdings": holdings_out,
         "total_value": total_value,
@@ -252,3 +319,6 @@ def get_portfolio(conn: sqlite3.Connection) -> dict:
         "total_pl": total_realized + total_unrealized,
         "win_rate": win_rate,
     }
+    if errors:
+        result["errors"] = errors
+    return result
