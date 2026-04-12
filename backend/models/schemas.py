@@ -61,3 +61,4 @@ class PortfolioOut(BaseModel):
     total_realized_pl: float
     total_pl: float
     win_rate: Optional[float]
+    errors: Optional[dict] = None
