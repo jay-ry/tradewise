@@ -105,9 +105,20 @@ def execute_buy(conn: sqlite3.Connection, req: BuyRequest) -> dict:
     broker = get_broker(req.asset_type)
     try:
         fill = broker.place_order(req.symbol, "buy", req.quantity)
-    except (APIError, BinanceAPIException, Exception) as e:
+    except (APIError, BinanceAPIException) as e:
         raise _map_broker_error(e)
-    log_fill_to_sqlite(conn, fill, req.asset_type, "buy")
+    try:
+        log_fill_to_sqlite(conn, fill, req.asset_type, "buy")
+    except Exception as log_err:
+        # Order was placed but could not be recorded locally.
+        # Raise a 500 with the fill data so callers can surface this.
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                f"Order placed (order_id={fill.order_id}) but failed to log locally: {log_err}. "
+                "Please reconcile manually."
+            ),
+        )
     return {
         "status": "ok",
         "symbol": fill.symbol,
@@ -125,9 +136,20 @@ def execute_sell(conn: sqlite3.Connection, req: SellRequest) -> dict:
     broker = get_broker(req.asset_type)
     try:
         fill = broker.place_order(req.symbol, "sell", req.quantity)
-    except (APIError, BinanceAPIException, Exception) as e:
+    except (APIError, BinanceAPIException) as e:
         raise _map_broker_error(e)
-    log_fill_to_sqlite(conn, fill, req.asset_type, "sell")
+    try:
+        log_fill_to_sqlite(conn, fill, req.asset_type, "sell")
+    except Exception as log_err:
+        # Order was placed but could not be recorded locally.
+        # Raise a 500 with the fill data so callers can surface this.
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                f"Order placed (order_id={fill.order_id}) but failed to log locally: {log_err}. "
+                "Please reconcile manually."
+            ),
+        )
     return {
         "status": "ok",
         "symbol": fill.symbol,
