@@ -8,6 +8,8 @@ from alpaca.trading.enums import OrderSide, TimeInForce, OrderStatus
 
 from services.brokers.base import BrokerClient, OrderFill, BrokerPortfolio, BrokerPosition
 
+_TERMINAL_STATES = {OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.EXPIRED, OrderStatus.REJECTED}
+
 
 class AlpacaClient(BrokerClient):
     """Alpaca Paper/Live trading client.
@@ -82,12 +84,17 @@ class AlpacaClient(BrokerClient):
         """Poll get_order_by_id() until status == FILLED.
 
         50 iterations × 0.3s = 15s timeout.
+        Raises RuntimeError if order reaches a terminal non-fill state (CANCELED, EXPIRED, REJECTED).
         Raises TimeoutError if order does not fill in time (e.g. outside market hours).
         """
         for _ in range(max_iterations):
             order = self._client.get_order_by_id(order_id)
             if order.status == OrderStatus.FILLED:
                 return order
+            if order.status in _TERMINAL_STATES:
+                raise RuntimeError(
+                    f"Order {order_id} ended in terminal state '{order.status}' without filling."
+                )
             time.sleep(sleep_s)
         raise TimeoutError(
             f"Order {order_id} did not fill within {max_iterations * sleep_s}s. "
