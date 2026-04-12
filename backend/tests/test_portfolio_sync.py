@@ -217,3 +217,127 @@ def test_realized_pl_from_trades_table():
     assert result["total_realized_pl"] == 50.0, (
         f"Expected total_realized_pl=50.0 from trades table, got {result['total_realized_pl']}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Test 5: BROKER-07 — Alpaca down returns partial data (Binance only)
+# ---------------------------------------------------------------------------
+
+def test_alpaca_down_returns_partial_data():
+    """If Alpaca raises, cash = Binance cash only, holdings = Binance only, errors.alpaca set."""
+    conn = _make_conn()
+
+    mock_alpaca = MagicMock()
+    mock_alpaca.get_portfolio.side_effect = ConnectionError("timeout")
+
+    mock_binance = MagicMock()
+    mock_binance.get_portfolio.return_value = _make_binance_portfolio(
+        buying_power=3000.0,
+        positions=[_make_binance_position(symbol="btc", qty=0.1, avg_cost=0.0, current_price=None)],
+    )
+
+    def side_effect(asset_type):
+        if asset_type == "stocks":
+            return mock_alpaca
+        return mock_binance
+
+    with patch("services.portfolio.get_broker", side_effect=side_effect), \
+         patch("services.portfolio.get_crypto_price", return_value=50000.0):
+        result = get_portfolio(conn)
+
+    assert result["cash"] == 3000.0, (
+        f"Expected cash=3000.0 (Binance only), got {result['cash']}"
+    )
+    assert len(result["holdings"]) == 1, (
+        f"Expected 1 holding (Binance BTC), got {len(result['holdings'])}"
+    )
+    assert result["holdings"][0]["asset_type"] == "crypto", (
+        f"Expected asset_type='crypto', got {result['holdings'][0]['asset_type']}"
+    )
+    assert "alpaca" in result.get("errors", {}), (
+        f"Expected errors['alpaca'] to be set, got errors={result.get('errors')}"
+    )
+    assert "binance" not in result.get("errors", {}), (
+        f"Expected no errors['binance'], got errors={result.get('errors')}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Test 6: BROKER-07 — Binance down returns partial data (Alpaca only)
+# ---------------------------------------------------------------------------
+
+def test_binance_down_returns_partial_data():
+    """If Binance raises, cash = Alpaca cash only, holdings = Alpaca only, errors.binance set."""
+    conn = _make_conn()
+
+    mock_alpaca = MagicMock()
+    mock_alpaca.get_portfolio.return_value = _make_alpaca_portfolio(
+        buying_power=5000.0,
+        positions=[_make_alpaca_position(symbol="AAPL", qty=10.0, avg_cost=150.0, current_price=160.0)],
+    )
+
+    mock_binance = MagicMock()
+    mock_binance.get_portfolio.side_effect = ConnectionError("timeout")
+
+    def side_effect(asset_type):
+        if asset_type == "stocks":
+            return mock_alpaca
+        return mock_binance
+
+    with patch("services.portfolio.get_broker", side_effect=side_effect):
+        result = get_portfolio(conn)
+
+    assert result["cash"] == 5000.0, (
+        f"Expected cash=5000.0 (Alpaca only), got {result['cash']}"
+    )
+    assert len(result["holdings"]) == 1, (
+        f"Expected 1 holding (Alpaca AAPL), got {len(result['holdings'])}"
+    )
+    assert result["holdings"][0]["asset_type"] == "stocks", (
+        f"Expected asset_type='stocks', got {result['holdings'][0]['asset_type']}"
+    )
+    assert "binance" in result.get("errors", {}), (
+        f"Expected errors['binance'] to be set, got errors={result.get('errors')}"
+    )
+    assert "alpaca" not in result.get("errors", {}), (
+        f"Expected no errors['alpaca'], got errors={result.get('errors')}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Test 7: BROKER-07 — Both brokers down returns empty portfolio with errors
+# ---------------------------------------------------------------------------
+
+def test_both_brokers_down_returns_empty_with_errors():
+    """If both brokers raise, cash=0, holdings=[], errors has both alpaca and binance keys."""
+    conn = _make_conn()
+
+    mock_alpaca = MagicMock()
+    mock_alpaca.get_portfolio.side_effect = ConnectionError("timeout")
+
+    mock_binance = MagicMock()
+    mock_binance.get_portfolio.side_effect = ConnectionError("timeout")
+
+    def side_effect(asset_type):
+        if asset_type == "stocks":
+            return mock_alpaca
+        return mock_binance
+
+    with patch("services.portfolio.get_broker", side_effect=side_effect):
+        result = get_portfolio(conn)
+
+    assert result["cash"] == 0.0, (
+        f"Expected cash=0.0 (both brokers down), got {result['cash']}"
+    )
+    assert result["holdings"] == [], (
+        f"Expected empty holdings list, got {result['holdings']}"
+    )
+    assert "alpaca" in result.get("errors", {}), (
+        f"Expected errors['alpaca'] to be set, got errors={result.get('errors')}"
+    )
+    assert "binance" in result.get("errors", {}), (
+        f"Expected errors['binance'] to be set, got errors={result.get('errors')}"
+    )
+    assert result["total_realized_pl"] == 0.0, (
+        f"Expected total_realized_pl=0.0 (no trades in fresh DB), got {result['total_realized_pl']}"
+    )
