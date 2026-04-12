@@ -50,7 +50,8 @@ def test_avg_cost_unchanged_on_sell():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             symbol TEXT, asset_type TEXT, action TEXT,
             qty REAL, price REAL, total REAL, realized_pl REAL,
-            timestamp TEXT DEFAULT (datetime('now'))
+            timestamp TEXT DEFAULT (datetime('now')),
+            order_id TEXT
         );
         CREATE TABLE IF NOT EXISTS pl_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

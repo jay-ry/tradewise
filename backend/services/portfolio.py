@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from models.schemas import BuyRequest, SellRequest
 from services.market_data import get_stock_price, get_crypto_price
 from services.brokers.factory import get_broker
+from services.brokers.base import OrderFill
 from alpaca.common.exceptions import APIError
 from binance.exceptions import BinanceAPIException
 
@@ -54,6 +55,31 @@ def _write_pl_snapshot(conn: sqlite3.Connection) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Fill logging
+# ---------------------------------------------------------------------------
+
+def log_fill_to_sqlite(conn: sqlite3.Connection, fill: OrderFill, asset_type: str, action: str) -> None:
+    """Write a broker fill to the local trades table for P&L charting."""
+    total = fill.fill_price * fill.qty
+    with conn:
+        conn.execute(
+            """INSERT INTO trades
+               (symbol, asset_type, action, qty, price, total, timestamp, order_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                fill.symbol,
+                asset_type,
+                action,
+                fill.qty,
+                fill.fill_price,
+                total,
+                fill.fill_time,
+                fill.order_id,
+            ),
+        )
+
+
+# ---------------------------------------------------------------------------
 # Broker error mapping
 # ---------------------------------------------------------------------------
 
@@ -81,6 +107,7 @@ def execute_buy(conn: sqlite3.Connection, req: BuyRequest) -> dict:
         fill = broker.place_order(req.symbol, "buy", req.quantity)
     except (APIError, BinanceAPIException, Exception) as e:
         raise _map_broker_error(e)
+    log_fill_to_sqlite(conn, fill, req.asset_type, "buy")
     return {
         "status": "ok",
         "symbol": fill.symbol,
@@ -100,6 +127,7 @@ def execute_sell(conn: sqlite3.Connection, req: SellRequest) -> dict:
         fill = broker.place_order(req.symbol, "sell", req.quantity)
     except (APIError, BinanceAPIException, Exception) as e:
         raise _map_broker_error(e)
+    log_fill_to_sqlite(conn, fill, req.asset_type, "sell")
     return {
         "status": "ok",
         "symbol": fill.symbol,

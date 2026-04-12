@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS trades (
     price       REAL    NOT NULL,
     total       REAL    NOT NULL,
     realized_pl REAL,
-    timestamp   TEXT    NOT NULL DEFAULT (datetime('now'))
+    timestamp   TEXT    NOT NULL DEFAULT (datetime('now')),
+    order_id    TEXT
 );
 
 CREATE TABLE IF NOT EXISTS pl_history (

@@ -117,7 +117,7 @@ class TestExecuteBuy:
         assert not holdings_writes, "execute_buy must not write to holdings table"
 
     def test_execute_buy_does_not_write_holdings_table(self, mock_conn, buy_req, mock_fill):
-        """execute_buy does NOT call conn.execute with UPDATE/INSERT INTO holdings."""
+        """execute_buy writes to trades (fill log) but NOT to portfolio or holdings tables."""
         mock_broker = MagicMock()
         mock_broker.place_order.return_value = mock_fill
 
@@ -125,7 +125,11 @@ class TestExecuteBuy:
             from services.portfolio import execute_buy
             execute_buy(mock_conn, buy_req)
 
-        assert not mock_conn.execute.called, "execute_buy must not call conn.execute at all"
+        calls = [str(c) for c in mock_conn.execute.call_args_list]
+        portfolio_writes = [c for c in calls if "UPDATE portfolio" in c or "INSERT INTO portfolio" in c]
+        holdings_writes = [c for c in calls if "UPDATE holdings" in c or "INSERT OR IGNORE INTO holdings" in c]
+        assert not portfolio_writes, "execute_buy must not write to portfolio table"
+        assert not holdings_writes, "execute_buy must not write to holdings table"
 
     def test_execute_buy_broker_403_raises_http_400(self, mock_conn, buy_req):
         """When broker raises APIError with status_code 403, execute_buy raises HTTPException 400."""
@@ -212,7 +216,7 @@ class TestExecuteSell:
         }
 
     def test_execute_sell_does_not_write_db(self, mock_conn, sell_req, mock_sell_fill):
-        """execute_sell does NOT call conn.execute at all."""
+        """execute_sell writes to trades (fill log) but NOT to portfolio or holdings tables."""
         mock_broker = MagicMock()
         mock_broker.place_order.return_value = mock_sell_fill
 
@@ -220,7 +224,11 @@ class TestExecuteSell:
             from services.portfolio import execute_sell
             execute_sell(mock_conn, sell_req)
 
-        assert not mock_conn.execute.called, "execute_sell must not call conn.execute at all"
+        calls = [str(c) for c in mock_conn.execute.call_args_list]
+        portfolio_writes = [c for c in calls if "UPDATE portfolio" in c or "INSERT INTO portfolio" in c]
+        holdings_writes = [c for c in calls if "UPDATE holdings" in c or "INSERT OR IGNORE INTO holdings" in c]
+        assert not portfolio_writes, "execute_sell must not write to portfolio table"
+        assert not holdings_writes, "execute_sell must not write to holdings table"
 
     def test_execute_sell_broker_403_raises_http_400(self, mock_conn, sell_req):
         """When broker raises APIError with status_code 403, execute_sell raises HTTPException 400."""
