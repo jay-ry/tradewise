@@ -256,11 +256,15 @@ def get_portfolio(conn: sqlite3.Connection) -> dict:
             })
 
     # Crypto positions from Binance (BrokerPosition dataclass attributes)
-    # BinanceClient returns lowercase symbols (e.g. "btc", "eth")
+    # BinanceClient returns lowercase symbols (e.g. "btc", "eth").
+    # Skip positions not in _BINANCE_TO_COINGECKO — unsupported coins and dust
+    # can't be priced and add no value to the portfolio view.
     if binance_portfolio is not None:
         for p in binance_portfolio.positions:
             ticker = p.symbol  # lowercase, e.g. "btc"
             coingecko_id = _BINANCE_TO_COINGECKO.get(ticker)
+            if coingecko_id is None:
+                continue  # unsupported coin — skip
             qty = float(p.qty)
 
             # Resolve avg_cost from local trades table (Binance doesn't provide cost basis)
