@@ -32,10 +32,17 @@ class AlpacaClient(BrokerClient):
 
         Raises TimeoutError if order does not fill within 15 seconds.
         """
+        if side == "buy":
+            order_side = OrderSide.BUY
+        elif side == "sell":
+            order_side = OrderSide.SELL
+        else:
+            raise ValueError(f"Invalid side '{side}'. Must be 'buy' or 'sell'.")
+
         req = MarketOrderRequest(
             symbol=symbol,
             qty=qty,
-            side=OrderSide.BUY if side == "buy" else OrderSide.SELL,
+            side=order_side,
             time_in_force=TimeInForce.DAY,
         )
         submitted = self._client.submit_order(order_data=req)

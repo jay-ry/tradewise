@@ -37,9 +37,16 @@ class BinanceClient(BrokerClient):
                 f"Unknown symbol '{symbol}'. Must be one of: {list(COIN_TO_BINANCE.keys())}"
             )
 
+        if side == "buy":
+            binance_side = Client.SIDE_BUY
+        elif side == "sell":
+            binance_side = Client.SIDE_SELL
+        else:
+            raise ValueError(f"Invalid side '{side}'. Must be 'buy' or 'sell'.")
+
         response = self._client.create_order(
             symbol=pair,
-            side=Client.SIDE_BUY if side == "buy" else Client.SIDE_SELL,
+            side=binance_side,
             type=Client.ORDER_TYPE_MARKET,
             quantity=qty,
             newOrderRespType="FULL",
