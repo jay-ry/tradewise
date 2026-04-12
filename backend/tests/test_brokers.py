@@ -120,3 +120,53 @@ def test_factory_crypto():
         broker = get_broker("crypto")
 
     assert isinstance(broker, BinanceClient)
+
+
+# -- BROKER-05: AlpacaClient._wait_for_fill() error paths ----------------------
+
+def test_alpaca_wait_for_fill_timeout():
+    """_wait_for_fill raises TimeoutError after max_iterations without a fill."""
+    mock_order = MagicMock()
+    mock_order.status = OrderStatus.ACCEPTED  # never reaches FILLED
+
+    with patch("services.brokers.alpaca_client.TradingClient") as MockTC:
+        instance = MockTC.return_value
+        instance.get_order_by_id.return_value = mock_order
+
+        from services.brokers.alpaca_client import AlpacaClient
+        client = AlpacaClient(paper=True)
+        with pytest.raises(TimeoutError):
+            client._wait_for_fill("order-xyz", max_iterations=2, sleep_s=0)
+
+
+def test_alpaca_wait_for_fill_terminal_state():
+    """_wait_for_fill raises RuntimeError when order reaches a terminal non-fill state."""
+    mock_order = MagicMock()
+    mock_order.status = OrderStatus.CANCELED
+
+    with patch("services.brokers.alpaca_client.TradingClient") as MockTC:
+        instance = MockTC.return_value
+        instance.get_order_by_id.return_value = mock_order
+
+        from services.brokers.alpaca_client import AlpacaClient
+        client = AlpacaClient(paper=True)
+        with pytest.raises(RuntimeError, match="terminal state"):
+            client._wait_for_fill("order-abc", max_iterations=5, sleep_s=0)
+
+
+# -- BROKER-06: Factory and client ValueError paths ----------------------------
+
+def test_factory_unknown_asset_type():
+    """get_broker raises ValueError for unknown asset_type."""
+    from services.brokers.factory import get_broker
+    with pytest.raises(ValueError, match="Unknown asset_type"):
+        get_broker("futures")
+
+
+def test_binance_unknown_symbol():
+    """BinanceClient.place_order raises ValueError for an unmapped symbol."""
+    with patch("services.brokers.binance_client.Client"):
+        from services.brokers.binance_client import BinanceClient
+        client = BinanceClient(testnet=True)
+        with pytest.raises(ValueError, match="Unknown symbol"):
+            client.place_order("unobtanium", "buy", 1.0)
