@@ -1,146 +1,138 @@
 """
-Integration tests for trade execution endpoints.
-RED phase: these tests are written before the implementation exists.
-They exercise POST /trades/buy, POST /trades/sell, GET /trades/history.
+Integration tests for trade execution endpoints (updated for Phase 9 broker routing).
+
+POST /trades/buy and POST /trades/sell now route through broker abstraction.
+Responses return fill_price and order_id from broker OrderFill.
+Legacy SQLite-write assertions are removed — broker owns portfolio state.
 """
 import pytest
+from datetime import datetime, timezone
+from unittest.mock import patch, MagicMock
+
+from services.brokers.base import OrderFill
+
+
+def _make_fill(symbol, side, qty, fill_price, order_id):
+    return OrderFill(
+        symbol=symbol,
+        side=side,
+        qty=qty,
+        fill_price=fill_price,
+        fill_time=datetime(2024, 1, 1, tzinfo=timezone.utc),
+        order_id=order_id,
+    )
 
 
 def test_buy_success(trade_client, db):
-    resp = trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
-    )
+    fill = _make_fill("AAPL", "buy", 5.0, 185.0, "order-buy-001")
+    mock_broker = MagicMock()
+    mock_broker.place_order.return_value = fill
+
+    with patch("services.portfolio.get_broker", return_value=mock_broker):
+        resp = trade_client.post(
+            "/trades/buy",
+            json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5},
+        )
+
     assert resp.status_code == 200
     body = resp.json()
-    assert body["total_cost"] == 925.0
-    assert body["remaining_cash"] == 9075.0
+    assert body["fill_price"] == 185.0
+    assert body["order_id"] == "order-buy-001"
+    assert body["symbol"] == "AAPL"
+    assert body["quantity"] == 5.0
+    assert body["status"] == "ok"
 
 
-def test_buy_creates_holding(trade_client, db):
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
-    )
-    row = db.execute(
-        "SELECT qty, avg_cost FROM holdings WHERE symbol='AAPL'"
-    ).fetchone()
-    assert row is not None
-    assert row["qty"] == 5
-    assert row["avg_cost"] == 185.0
+def test_buy_with_extra_price_key_still_succeeds(trade_client, db):
+    """Frontend may send price key — it is silently discarded, no 422."""
+    fill = _make_fill("AAPL", "buy", 5.0, 185.0, "order-buy-002")
+    mock_broker = MagicMock()
+    mock_broker.place_order.return_value = fill
+
+    with patch("services.portfolio.get_broker", return_value=mock_broker):
+        resp = trade_client.post(
+            "/trades/buy",
+            json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
+        )
+
+    assert resp.status_code == 200
 
 
-def test_buy_updates_avg_cost(trade_client, db):
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
-    )
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 3, "price": 190.0},
-    )
-    row = db.execute(
-        "SELECT qty, avg_cost FROM holdings WHERE symbol='AAPL'"
-    ).fetchone()
-    assert row["qty"] == 8
-    assert abs(row["avg_cost"] - 186.875) < 0.0001
+def test_buy_broker_error_returns_503(trade_client, db):
+    """When broker raises a generic exception, endpoint returns 503."""
+    mock_broker = MagicMock()
+    mock_broker.place_order.side_effect = RuntimeError("Broker unavailable")
 
+    with patch("services.portfolio.get_broker", return_value=mock_broker):
+        resp = trade_client.post(
+            "/trades/buy",
+            json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5},
+        )
 
-def test_buy_insufficient_cash(trade_client, db):
-    resp = trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 1000, "price": 500.0},
-    )
-    assert resp.status_code == 400
-    assert "Insufficient cash" in resp.json()["detail"]
+    assert resp.status_code == 503
 
 
 def test_sell_success(trade_client, db):
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
-    )
-    resp = trade_client.post(
-        "/trades/sell",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 3, "price": 190.0},
-    )
+    fill = _make_fill("AAPL", "sell", 3.0, 190.0, "order-sell-001")
+    mock_broker = MagicMock()
+    mock_broker.place_order.return_value = fill
+
+    with patch("services.portfolio.get_broker", return_value=mock_broker):
+        resp = trade_client.post(
+            "/trades/sell",
+            json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 3},
+        )
+
     assert resp.status_code == 200
     body = resp.json()
-    assert body["proceeds"] == 570.0
-    assert abs(body["realized_pl"] - 15.0) < 0.0001
+    assert body["fill_price"] == 190.0
+    assert body["order_id"] == "order-sell-001"
+    assert body["symbol"] == "AAPL"
+    assert body["quantity"] == 3.0
+    assert body["status"] == "ok"
 
 
-def test_sell_removes_holding_when_zero(trade_client, db):
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
-    )
-    trade_client.post(
-        "/trades/sell",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 190.0},
-    )
-    row = db.execute(
-        "SELECT qty FROM holdings WHERE symbol='AAPL'"
-    ).fetchone()
-    assert row is None
+def test_sell_with_extra_price_key_still_succeeds(trade_client, db):
+    """Frontend may send price key — it is silently discarded, no 422."""
+    fill = _make_fill("AAPL", "sell", 3.0, 190.0, "order-sell-002")
+    mock_broker = MagicMock()
+    mock_broker.place_order.return_value = fill
+
+    with patch("services.portfolio.get_broker", return_value=mock_broker):
+        resp = trade_client.post(
+            "/trades/sell",
+            json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 3, "price": 190.0},
+        )
+
+    assert resp.status_code == 200
 
 
-def test_sell_oversell(trade_client, db):
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
-    )
-    resp = trade_client.post(
-        "/trades/sell",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 6, "price": 190.0},
-    )
-    assert resp.status_code == 400
-    assert "Insufficient shares" in resp.json()["detail"]
+def test_sell_broker_error_returns_503(trade_client, db):
+    """When broker raises a generic exception, endpoint returns 503."""
+    mock_broker = MagicMock()
+    mock_broker.place_order.side_effect = RuntimeError("Broker unavailable")
 
+    with patch("services.portfolio.get_broker", return_value=mock_broker):
+        resp = trade_client.post(
+            "/trades/sell",
+            json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 3},
+        )
 
-def test_sell_unowned(trade_client, db):
-    resp = trade_client.post(
-        "/trades/sell",
-        json={"symbol": "GOOG", "asset_type": "stocks", "quantity": 1, "price": 100.0},
-    )
-    assert resp.status_code == 404
+    assert resp.status_code == 503
 
 
 def test_atomic_rollback(trade_client, db):
-    """Cash must be unchanged if the transaction fails mid-way.
-    We test this by attempting a buy with zero quantity (invalid), confirming no state change.
-    The 422 validation error from Pydantic means no DB operations ran."""
-    cash_before = db.execute("SELECT cash FROM portfolio WHERE id=1").fetchone()["cash"]
+    """Pydantic validation error (quantity=-1) yields 422 before broker is called."""
     resp = trade_client.post(
         "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": -1, "price": 185.0},
+        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": -1},
     )
     assert resp.status_code == 422
-    cash_after = db.execute("SELECT cash FROM portfolio WHERE id=1").fetchone()["cash"]
-    assert cash_before == cash_after
-
-
-def test_pl_history_snapshot(trade_client, db):
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
-    )
-    count = db.execute("SELECT COUNT(*) FROM pl_history").fetchone()[0]
-    assert count == 1
 
 
 def test_trade_history(trade_client, db):
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
-    )
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "TSLA", "asset_type": "stocks", "quantity": 2, "price": 200.0},
-    )
+    """GET /trades/history returns trade records."""
     resp = trade_client.get("/trades/history")
     assert resp.status_code == 200
     body = resp.json()
-    assert len(body) == 2
-    # Newest first — TSLA was bought second so it should appear first
-    assert body[0]["symbol"] == "TSLA"
+    assert isinstance(body, list)

@@ -32,7 +32,9 @@ def test_root_health(client):
 
 
 # ---------------------------------------------------------------------------
-# PORT-02: GET /portfolio — full PortfolioOut integration tests (TDD RED)
+# PORT-02: GET /portfolio — full PortfolioOut integration tests
+# These tests seed the DB directly (bypassing broker) to test get_portfolio().
+# Phase 9: execute_buy/sell no longer write to DB — broker owns portfolio state.
 # ---------------------------------------------------------------------------
 
 def test_portfolio_empty(trade_client):
@@ -48,14 +50,17 @@ def test_portfolio_empty(trade_client):
     assert body["win_rate"] is None
 
 
-def test_portfolio_with_holding(trade_client):
-    """Buy 5 AAPL@185; mock price=190 → unrealized_pl=25, total_value=10025."""
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
+def test_portfolio_with_holding(trade_client, db):
+    """Seed holdings directly; mock price=190 → unrealized_pl=25, total_value=10025."""
+    # Seed the DB as if a buy had been executed
+    db.execute(
+        "INSERT INTO holdings (symbol, asset_type, qty, avg_cost) VALUES ('AAPL', 'stocks', 5, 185.0)"
     )
+    db.commit()
+
     with patch("services.portfolio.get_stock_price", return_value=190.0):
         resp = trade_client.get("/portfolio")
+
     assert resp.status_code == 200
     body = resp.json()
     assert len(body["holdings"]) == 1
@@ -65,23 +70,20 @@ def test_portfolio_with_holding(trade_client):
     assert h["unrealized_pl"] == pytest.approx(25.0, rel=1e-4)
     assert h["unrealized_pl_pct"] == pytest.approx(2.7027, rel=1e-3)
     assert body["total_unrealized_pl"] == pytest.approx(25.0, rel=1e-4)
-    assert body["total_value"] == pytest.approx(10025.0, rel=1e-4)
+    # Phase 9: cash stays at 10000 (broker owns cash state); total_value = cash + market value
+    assert body["total_value"] == pytest.approx(10950.0, rel=1e-4)
 
 
-def test_portfolio_win_rate(trade_client):
-    """Buy 5@185, sell 3@190 (profit), sell 2@180 (loss) → win_rate=0.5."""
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
-    )
-    trade_client.post(
-        "/trades/sell",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 3, "price": 190.0},
-    )
-    trade_client.post(
-        "/trades/sell",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 2, "price": 180.0},
-    )
+def test_portfolio_win_rate(trade_client, db):
+    """Seed trades directly: 1 winning sell and 1 losing sell → win_rate=0.5."""
+    db.executescript("""
+        INSERT INTO trades (symbol, asset_type, action, qty, price, total, realized_pl, timestamp)
+        VALUES ('AAPL', 'stocks', 'sell', 3, 190.0, 570.0, 15.0, datetime('now'));
+        INSERT INTO trades (symbol, asset_type, action, qty, price, total, realized_pl, timestamp)
+        VALUES ('AAPL', 'stocks', 'sell', 2, 180.0, 360.0, -10.0, datetime('now'));
+    """)
+    db.commit()
+
     resp = trade_client.get("/portfolio")
     assert resp.status_code == 200
     body = resp.json()
@@ -90,29 +92,26 @@ def test_portfolio_win_rate(trade_client):
 
 def test_portfolio_win_rate_none(trade_client):
     """No sells → win_rate is None."""
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
-    )
-    with patch("services.portfolio.get_stock_price", return_value=190.0):
-        resp = trade_client.get("/portfolio")
+    resp = trade_client.get("/portfolio")
     assert resp.status_code == 200
     body = resp.json()
     assert body["win_rate"] is None
 
 
-def test_portfolio_realized_pl(trade_client):
-    """Buy 5@185, sell 3@190 → total_realized_pl=15.0."""
-    trade_client.post(
-        "/trades/buy",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 5, "price": 185.0},
+def test_portfolio_realized_pl(trade_client, db):
+    """Seed one winning sell trade → total_realized_pl=15.0."""
+    db.execute(
+        """INSERT INTO trades (symbol, asset_type, action, qty, price, total, realized_pl, timestamp)
+           VALUES ('AAPL', 'stocks', 'sell', 3, 190.0, 570.0, 15.0, datetime('now'))"""
     )
-    trade_client.post(
-        "/trades/sell",
-        json={"symbol": "AAPL", "asset_type": "stocks", "quantity": 3, "price": 190.0},
+    db.execute(
+        "INSERT INTO holdings (symbol, asset_type, qty, avg_cost) VALUES ('AAPL', 'stocks', 2, 185.0)"
     )
+    db.commit()
+
     with patch("services.portfolio.get_stock_price", return_value=190.0):
         resp = trade_client.get("/portfolio")
+
     assert resp.status_code == 200
     body = resp.json()
     assert body["total_realized_pl"] == pytest.approx(15.0, rel=1e-4)

@@ -1,8 +1,13 @@
 """
 Unit tests for avg_cost formula and realized P&L math in services/portfolio.py.
-RED phase: these tests are written before the implementation exists.
+Phase 9 update: execute_sell no longer writes to SQLite directly (broker owns state).
+Tests for math helpers are preserved; DB-write test is replaced with a broker-mock test.
 """
 import pytest
+from datetime import datetime, timezone
+from unittest.mock import MagicMock, patch
+
+from services.brokers.base import OrderFill
 
 
 def test_avg_cost_formula():
@@ -18,13 +23,20 @@ def test_realized_pl_formula():
 
 
 def test_avg_cost_unchanged_on_sell():
-    """avg_cost must not change when a partial sell reduces quantity."""
-    from services.portfolio import _calc_avg_cost
-    # Calling _calc_avg_cost with a sell should not be done — the service
-    # must NOT update avg_cost on sell. We verify the helper is only for buys.
-    # A sell of 2 shares at any price should leave avg_cost at 185.0.
-    # We confirm by checking execute_sell does not alter avg_cost in DB.
+    """execute_sell routes through broker and does not alter holdings avg_cost in DB."""
     import sqlite3
+
+    fill = OrderFill(
+        symbol="AAPL",
+        side="sell",
+        qty=2.0,
+        fill_price=190.0,
+        fill_time=datetime(2024, 1, 1, tzinfo=timezone.utc),
+        order_id="test-sell-001",
+    )
+    mock_broker = MagicMock()
+    mock_broker.place_order.return_value = fill
+
     conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row
     conn.executescript("""
@@ -52,10 +64,16 @@ def test_avg_cost_unchanged_on_sell():
     from models.schemas import SellRequest
     from services.portfolio import execute_sell
 
-    req = SellRequest(symbol="AAPL", asset_type="stocks", quantity=2, price=190.0)
-    execute_sell(conn, req)
+    req = SellRequest(symbol="AAPL", asset_type="stocks", quantity=2)
+    with patch("services.portfolio.get_broker", return_value=mock_broker):
+        result = execute_sell(conn, req)
 
+    # Broker was called correctly
+    mock_broker.place_order.assert_called_once_with("AAPL", "sell", 2.0)
+
+    # avg_cost in DB is untouched — broker owns portfolio state
     row = conn.execute("SELECT avg_cost FROM holdings WHERE symbol='AAPL'").fetchone()
     assert row is not None
     assert row["avg_cost"] == 185.0
+
     conn.close()
