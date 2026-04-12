@@ -186,9 +186,8 @@ def get_portfolio(conn: sqlite3.Connection) -> dict:
                 current_price = get_stock_price(symbol)
             else:
                 current_price = get_crypto_price(symbol)
-        except (ValueError, Exception):
-            # Price fetch failed (rate limit, network, or unknown symbol)
-            # Fall back to avg_cost so the portfolio still loads
+        except ValueError:
+            # Unknown symbol — fall back to avg_cost so the portfolio still loads
             current_price = avg_cost
 
         unrealized_pl = (current_price - avg_cost) * qty
