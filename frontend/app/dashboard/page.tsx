@@ -16,6 +16,7 @@ import {
   type MentorRequest,
   type Trade,
 } from '@/lib/api';
+import { usePriceStream } from '@/hooks/usePriceStream';
 import StatCards from '@/components/StatCards';
 import StocksCryptoTabs from '@/components/StocksCryptoTabs';
 import PLChartContainer from '@/components/PLChartContainer';
@@ -59,18 +60,16 @@ export default function DashboardPage() {
       .finally(() => setTradesLoading(false));
   }, []);
 
-  // ── Load market data and portfolio on mount + poll every 5 minutes ───────────
+  // ── Load all data on mount ───────────────────────────────────────────────────
   useEffect(() => {
     loadAllData();
-
-    const interval = setInterval(() => {
-      getStocks(DEFAULT_STOCKS).then(setStocks).catch(() => {});
-      getCrypto(DEFAULT_CRYPTO).then(setCrypto).catch(() => {});
-      setLastTradeAt(Date.now());
-    }, 60 * 1000);
-
-    return () => clearInterval(interval);
   }, [loadAllData]);
+
+  // ── WebSocket: live price stream (crypto every 5s, stocks every 30s market hours)
+  usePriceStream({
+    onStocks: setStocks,
+    onCrypto: setCrypto,
+  });
 
   // ── Handle portfolio reset — re-fetches all data after successful reset ──────
   const handleReset = useCallback(() => {
