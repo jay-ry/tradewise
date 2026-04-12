@@ -192,7 +192,11 @@ def get_portfolio(conn: sqlite3.Connection) -> dict:
             current_price = avg_cost
 
         unrealized_pl = (current_price - avg_cost) * qty
-        unrealized_pl_pct = ((current_price - avg_cost) / avg_cost) * 100
+        unrealized_pl_pct = (
+            ((current_price - avg_cost) / avg_cost) * 100
+            if avg_cost != 0
+            else 0.0
+        )
 
         holdings_out.append({
             "symbol": symbol,
