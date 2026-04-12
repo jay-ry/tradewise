@@ -6,33 +6,28 @@ class BuyRequest(BaseModel):
     symbol: str = Field(min_length=1, max_length=20)
     asset_type: Literal["stocks", "crypto"]
     quantity: float = Field(gt=0)
-    price: float = Field(gt=0)
 
 
 class SellRequest(BaseModel):
     symbol: str = Field(min_length=1, max_length=20)
     asset_type: Literal["stocks", "crypto"]
     quantity: float = Field(gt=0)
-    price: float = Field(gt=0)
 
 
 class BuyResponse(BaseModel):
     status: str
     symbol: str
     quantity: float
-    price: float
-    total_cost: float
-    remaining_cash: float
+    fill_price: float
+    order_id: str
 
 
 class SellResponse(BaseModel):
     status: str
     symbol: str
     quantity: float
-    price: float
-    proceeds: float
-    realized_pl: float
-    remaining_cash: float
+    fill_price: float
+    order_id: str
 
 
 class TradeOut(BaseModel):
