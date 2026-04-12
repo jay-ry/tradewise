@@ -32,9 +32,24 @@ def _calc_realized_pl(sell_price: float, avg_cost: float, qty: float) -> float:
 # ---------------------------------------------------------------------------
 
 def _write_pl_snapshot(conn: sqlite3.Connection) -> None:
+    # NOTE: this function is not currently called; kept for future use.
     cash = conn.execute("SELECT cash FROM portfolio WHERE id=1").fetchone()["cash"]
-    rows = conn.execute("SELECT qty, avg_cost FROM holdings").fetchall()
-    holdings_value = sum(r["qty"] * r["avg_cost"] for r in rows)
+    rows = conn.execute("SELECT symbol, asset_type, qty, avg_cost FROM holdings").fetchall()
+    # Use live market prices so the snapshot reflects actual portfolio value,
+    # not book/cost value.
+    holdings_value = 0.0
+    unrealized_pl = 0.0
+    for r in rows:
+        avg_cost = r["avg_cost"]
+        try:
+            if r["asset_type"] == "stocks":
+                current_price = get_stock_price(r["symbol"])
+            else:
+                current_price = get_crypto_price(r["symbol"])
+        except ValueError:
+            current_price = avg_cost
+        holdings_value += r["qty"] * current_price
+        unrealized_pl += (current_price - avg_cost) * r["qty"]
     realized = conn.execute(
         "SELECT COALESCE(SUM(realized_pl), 0) FROM trades WHERE action='sell'"
     ).fetchone()[0]
@@ -47,9 +62,9 @@ def _write_pl_snapshot(conn: sqlite3.Connection) -> None:
             datetime.now(UTC).isoformat(),
             total_value,
             cash,
+            realized + unrealized_pl,
             realized,
-            realized,
-            0.0,
+            unrealized_pl,
         ),
     )
 
