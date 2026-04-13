@@ -1,8 +1,11 @@
 import asyncio
 import os
+from pathlib import Path
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
-load_dotenv(dotenv_path="../.env")
+
+# Load .env from project root — explicit path is CWD-independent
+load_dotenv(dotenv_path=Path(__file__).parent.parent / ".env")
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,8 +15,32 @@ from routers.ws import router as ws_router, price_broadcaster
 
 ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
 
+_LIVE_REQUIRED = [
+    "ALPACA_API_KEY",
+    "ALPACA_API_SECRET",
+    "BINANCE_API_KEY",
+    "BINANCE_API_SECRET",
+]
+
+
+def _validate_trading_config() -> None:
+    """Raise ValueError at startup if TRADING_MODE=live but live keys are missing."""
+    mode = os.getenv("TRADING_MODE", "paper")
+    if mode not in ("paper", "live"):
+        raise ValueError(
+            f"TRADING_MODE must be 'paper' or 'live', got: {mode!r}"
+        )
+    if mode == "live":
+        missing = [k for k in _LIVE_REQUIRED if not os.getenv(k)]
+        if missing:
+            raise ValueError(
+                f"TRADING_MODE=live requires live API keys. Missing: {', '.join(missing)}"
+            )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    _validate_trading_config()   # fails loudly before init_db if config is invalid
     init_db()
     task = asyncio.create_task(price_broadcaster())
     try:
