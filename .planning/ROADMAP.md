@@ -21,6 +21,7 @@ Build a paper trading simulator for Stocks and Crypto backed by live market data
 - [ ] **Phase 9: Trade Execution via External APIs** - Orders routed to Alpaca Paper / Binance Testnet
 - [ ] **Phase 10: Portfolio Sync from Broker APIs** - GET /portfolio reads live broker state
 - [ ] **Phase 11: Config, Switching & Frontend Update** - TRADING_MODE env var + frontend payload update
+- [ ] **Phase 12: Algorithmic Trading Engine** - Auto-trading strategies with on/off toggle and strategy selector in UI
 
 ## Phase Details
 
@@ -203,6 +204,18 @@ Plans:
 - [ ] 11-02-PLAN.md — Frontend: FillResult type; remove price from 3 TradePanel call sites; fillPrice state; fill_price success flash
 - [ ] 11-03-PLAN.md — Human verify: paper trading loop (stock buy + crypto buy + portfolio), TRADING_MODE switch, fill price in UI
 
+### Phase 12: Algorithmic Trading Engine
+**Goal**: Auto-trading strategies execute trades automatically on a schedule. Users toggle the engine on/off and pick a strategy from the UI.
+**Depends on**: Phase 5
+**Requirements**: ALGO-01, ALGO-02, ALGO-03, ALGO-04
+**Success Criteria** (what must be TRUE):
+  1. Backend `/algo/toggle` endpoint enables or disables the algo engine; state persists across restarts
+  2. At least 2 strategies available (e.g., Simple Moving Average crossover, RSI-based); strategy is selectable via API/UI
+  3. When enabled, the algo engine polls market prices on a configurable interval and places trades automatically via the existing trade execution service
+  4. UI shows algo engine status (on/off), active strategy name, and last action taken by the engine
+  5. Toggling off immediately halts future auto-trades (no in-flight orders leak)
+**Plans**: 0 plans
+
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
@@ -218,3 +231,4 @@ Plans:
 | 9. Trade Execution via External APIs | 0/3 | Planned | - |
 | 10. Portfolio Sync from Broker APIs | 0/3 | Planned | - |
 | 11. Config, Switching & Frontend Update | 0/3 | Planned | - |
+| 12. Algorithmic Trading Engine | 0/0 | Planned | - |
