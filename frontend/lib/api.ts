@@ -152,16 +152,23 @@ export async function getTradeHistory(): Promise<Trade[]> {
 
 // ── Trade execution ───────────────────────────────────────────────────────────
 
+export interface FillResult {
+  symbol: string;
+  qty: number;
+  fill_price: number;
+  order_id?: string;
+}
+
 export interface TradePayload {
   symbol: string;
   asset_type: 'stocks' | 'crypto';
   quantity: number;
-  price: number;
+  // price removed — backend determines fill price from broker exchange
 }
 
 export interface TradeResult {
   ok: true;
-  data: unknown;
+  data: FillResult;
 }
 
 export interface TradeError {
