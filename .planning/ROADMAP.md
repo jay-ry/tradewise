@@ -214,7 +214,12 @@ Plans:
   3. When enabled, the algo engine polls market prices on a configurable interval and places trades automatically via the existing trade execution service
   4. UI shows algo engine status (on/off), active strategy name, and last action taken by the engine
   5. Toggling off immediately halts future auto-trades (no in-flight orders leak)
-**Plans**: 0 plans
+**Plans**: 4 plans
+Plans:
+- [ ] 12-01-PLAN.md — DB schema (algo_config table) + /algo/toggle + /algo/status endpoints + Wave 0 test scaffold
+- [ ] 12-02-PLAN.md — TDD: SMA crossover + RSI threshold + Grid trading strategy implementations
+- [ ] 12-03-PLAN.md — TDD: Engine tick loop + lifespan registration + trade execution wiring
+- [ ] 12-04-PLAN.md — Frontend: AlgoPanel component (status display + toggle) + dashboard wiring + human verify
 
 ## Progress
 
@@ -231,4 +236,4 @@ Plans:
 | 9. Trade Execution via External APIs | 0/3 | Planned | - |
 | 10. Portfolio Sync from Broker APIs | 0/3 | Planned | - |
 | 11. Config, Switching & Frontend Update | 0/3 | Planned | - |
-| 12. Algorithmic Trading Engine | 0/0 | Planned | - |
+| 12. Algorithmic Trading Engine | 0/4 | Planned | - |
