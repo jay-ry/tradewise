@@ -31,6 +31,7 @@ export function TradePanel({ marketData, onTradeSuccess, onTradeComplete, holdin
   const [quantity, setQuantity] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [fillPrice, setFillPrice] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   // Sync symbol when marketData loads after mount (race condition: useState only reads initial value once)
@@ -77,7 +78,7 @@ export function TradePanel({ marketData, onTradeSuccess, onTradeComplete, holdin
         symbol,
         asset_type: isCrypto ? 'crypto' : 'stocks',
         quantity: qty,
-        price: selectedAsset?.price ?? 0,
+        // price removed — broker determines fill price
       };
       const result = await executeTrade(action, payload);
       if (!result.ok) {
@@ -85,14 +86,15 @@ export function TradePanel({ marketData, onTradeSuccess, onTradeComplete, holdin
         return;
       }
       setQuantity('');
+      setFillPrice(result.data.fill_price ?? null);
       setSuccess(true);
-      setTimeout(() => setSuccess(false), 2000);
+      setTimeout(() => { setSuccess(false); setFillPrice(null); }, 3000);
       onTradeSuccess();
       onTradeComplete?.({
         action,
         asset: symbol,
         market: isCrypto ? 'crypto' : 'stocks',
-        price: selectedAsset?.price ?? 0,
+        price: result.data.fill_price ?? selectedAsset?.price ?? 0,
         quantity: qty,
       });
     } finally {
@@ -114,14 +116,15 @@ export function TradePanel({ marketData, onTradeSuccess, onTradeComplete, holdin
         symbol,
         asset_type: isCrypto ? 'crypto' : 'stocks',
         quantity: holding.qty,
-        price: selectedAsset.price,
+        // price removed
       });
       if (!result.ok) { setError(result.message); return; }
       setQuantity('');
+      setFillPrice(result.data.fill_price ?? null);
       setSuccess(true);
-      setTimeout(() => setSuccess(false), 2000);
+      setTimeout(() => { setSuccess(false); setFillPrice(null); }, 3000);
       onTradeSuccess();
-      onTradeComplete?.({ action: 'sell', asset: symbol, market: isCrypto ? 'crypto' : 'stocks', price: selectedAsset.price, quantity: holding.qty });
+      onTradeComplete?.({ action: 'sell', asset: symbol, market: isCrypto ? 'crypto' : 'stocks', price: result.data.fill_price ?? selectedAsset?.price ?? 0, quantity: holding.qty });
     } finally {
       setIsLoading(false);
     }
@@ -138,9 +141,8 @@ export function TradePanel({ marketData, onTradeSuccess, onTradeComplete, holdin
     try {
       for (const h of activeHoldings) {
         const asset = marketData.find(a => a.symbol === h.symbol);
-        const price = asset?.price ?? h.avg_cost;
         const assetType = asset?.type === 'crypto' ? 'crypto' : 'stocks';
-        const result = await executeTrade('sell', { symbol: h.symbol, asset_type: assetType, quantity: h.qty, price });
+        const result = await executeTrade('sell', { symbol: h.symbol, asset_type: assetType, quantity: h.qty });
         if (!result.ok) { setError(`Failed to sell ${h.symbol}: ${result.message}`); return; }
       }
       setQuantity('');
@@ -254,8 +256,13 @@ export function TradePanel({ marketData, onTradeSuccess, onTradeComplete, holdin
         </button>
       </div>
 
-      {/* Inline success flash — clears after 2 seconds */}
-      {success && (
+      {/* Inline success flash — shows broker fill price if available, generic otherwise */}
+      {success && fillPrice != null && (
+        <p className="text-green-500 text-sm font-medium">
+          Filled at ${fillPrice.toFixed(2)}
+        </p>
+      )}
+      {success && fillPrice == null && (
         <p className="text-green-500 text-sm font-medium">Trade executed!</p>
       )}
 
