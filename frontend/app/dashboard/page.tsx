@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   getPortfolio,
   getStocks,
@@ -27,6 +27,7 @@ import { ModeToggle } from '@/components/ModeToggle';
 import { ResetPortfolioButton } from '@/components/ResetPortfolioButton';
 import HoldingsList from '@/components/HoldingsList';
 import TradeHistory from '@/components/TradeHistory';
+import { AlgoPanel } from '@/components/AlgoPanel';
 
 export default function DashboardPage() {
   // ── AI mentor state ──────────────────────────────────────────────────────────
@@ -109,6 +110,23 @@ export default function DashboardPage() {
       holdings: p.holdings,
     };
   }, []);
+
+  // ── Live P&L — recomputed whenever live prices or portfolio changes ──────────
+  const liveTotalPl = useMemo((): number | undefined => {
+    if (!portfolio || portfolio.holdings.length === 0) return undefined;
+    const initialCapital = portfolio.total_value - portfolio.total_pl;
+    let liveHoldingsValue = 0;
+    for (const h of portfolio.holdings) {
+      let livePrice: number | undefined;
+      if (h.asset_type === 'stocks') {
+        livePrice = stocks.find(s => s.symbol === h.symbol)?.price;
+      } else {
+        livePrice = crypto.find(c => c.symbol === h.symbol || c.symbol.toUpperCase() === h.symbol)?.price;
+      }
+      liveHoldingsValue += h.qty * (livePrice ?? h.current_price);
+    }
+    return portfolio.cash + liveHoldingsValue - initialCapital;
+  }, [portfolio, stocks, crypto]);
 
   // ── Build market snapshot from current stocks/crypto state ───────────────────
   const buildMarketSnapshot = useCallback(() => {
@@ -245,7 +263,7 @@ export default function DashboardPage() {
                 }}
               />
               <div className="rounded-xl border border-border bg-card p-4">
-                <PLChartContainer lastTradeAt={lastTradeAt} />
+                <PLChartContainer lastTradeAt={lastTradeAt} liveTotalPl={liveTotalPl} />
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
                 <TradePanel
@@ -268,7 +286,8 @@ export default function DashboardPage() {
         </div>
 
         {/* ── AI Sidebar — stacks below on mobile, sticky on laptop ───────────── */}
-        <div className="lg:sticky lg:top-4 lg:self-start">
+        <div className="lg:sticky lg:top-4 lg:self-start flex flex-col gap-4">
+          <AlgoPanel />
           <AIBubble
             response={aiResponse}
             isLoading={aiLoading}
