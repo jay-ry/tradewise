@@ -281,3 +281,26 @@ export const getAlgoStatus = (): Promise<AlgoStatus> =>
 
 export const toggleAlgo = (): Promise<AlgoStatus> =>
   apiFetch<AlgoStatus>('/algo/toggle', { method: 'POST' })
+
+// ── Algo Trades ──────────────────────────────────────────────────────────────
+
+export interface AlgoTrade {
+  id: number
+  symbol: string
+  asset_type: string
+  action: 'buy' | 'sell'
+  quantity: number
+  price: number
+  total: number
+  timestamp: string
+  strategy: string | null
+}
+
+export async function getAlgoTrades(): Promise<AlgoTrade[]> {
+  const res = await fetch(`${API_URL}/algo/trades`)
+  if (!res.ok) {
+    console.error(`getAlgoTrades failed: ${res.status}`)
+    return []
+  }
+  return res.json() as Promise<AlgoTrade[]>
+}
