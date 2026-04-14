@@ -223,7 +223,7 @@ def _run_tick() -> None:
                 return  # Not enough cash for minimum trade (T-12-07)
             req = BuyRequest(symbol=_SYMBOL, asset_type=_ASSET_TYPE, quantity=round(qty, 6))
             try:
-                result = execute_buy(conn, req)
+                result = execute_buy(conn, req, source='algo', strategy=strategy_name)
                 action_desc = (
                     f"BUY {req.quantity} {_SYMBOL} @ "
                     f"{result.get('fill_price', price):.2f} ({strategy_name})"
@@ -247,7 +247,7 @@ def _run_tick() -> None:
                 symbol=_SYMBOL, asset_type=_ASSET_TYPE, quantity=round(sell_qty, 6)
             )
             try:
-                result = execute_sell(conn, req)
+                result = execute_sell(conn, req, source='algo', strategy=strategy_name)
                 action_desc = (
                     f"SELL {req.quantity} {_SYMBOL} @ "
                     f"{result.get('fill_price', price):.2f} ({strategy_name})"

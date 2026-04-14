@@ -72,14 +72,21 @@ def _write_pl_snapshot(conn: sqlite3.Connection) -> None:
 # Fill logging
 # ---------------------------------------------------------------------------
 
-def log_fill_to_sqlite(conn: sqlite3.Connection, fill: OrderFill, asset_type: str, action: str) -> None:
+def log_fill_to_sqlite(
+    conn: sqlite3.Connection,
+    fill: OrderFill,
+    asset_type: str,
+    action: str,
+    source: str = "manual",
+    strategy: str | None = None,
+) -> None:
     """Write a broker fill to the local trades table for P&L charting."""
     total = fill.fill_price * fill.qty
     with conn:
         conn.execute(
             """INSERT INTO trades
-               (symbol, asset_type, action, qty, price, total, timestamp, order_id)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+               (symbol, asset_type, action, qty, price, total, timestamp, order_id, source, strategy)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 fill.symbol,
                 asset_type,
@@ -89,6 +96,8 @@ def log_fill_to_sqlite(conn: sqlite3.Connection, fill: OrderFill, asset_type: st
                 total,
                 fill.fill_time,
                 fill.order_id,
+                source,
+                strategy,
             ),
         )
 
@@ -115,7 +124,7 @@ def _map_broker_error(e: Exception) -> HTTPException:
 # Buy
 # ---------------------------------------------------------------------------
 
-def execute_buy(conn: sqlite3.Connection, req: BuyRequest) -> dict:
+def execute_buy(conn: sqlite3.Connection, req: BuyRequest, source: str = "manual", strategy: str | None = None) -> dict:
     from services.brokers.factory import get_broker  # lazy import — Phase 8 creates this
     broker = get_broker(req.asset_type)
     # Normalize crypto symbol: Binance ticker ("bnb") → CoinGecko ID ("binancecoin")
@@ -125,7 +134,7 @@ def execute_buy(conn: sqlite3.Connection, req: BuyRequest) -> dict:
     except (APIError, BinanceAPIException) as e:
         raise _map_broker_error(e)
     try:
-        log_fill_to_sqlite(conn, fill, req.asset_type, "buy")
+        log_fill_to_sqlite(conn, fill, req.asset_type, "buy", source=source, strategy=strategy)
     except Exception as log_err:
         # Order was placed but could not be recorded locally.
         # Raise a 500 with the fill data so callers can surface this.
@@ -149,7 +158,7 @@ def execute_buy(conn: sqlite3.Connection, req: BuyRequest) -> dict:
 # Sell
 # ---------------------------------------------------------------------------
 
-def execute_sell(conn: sqlite3.Connection, req: SellRequest) -> dict:
+def execute_sell(conn: sqlite3.Connection, req: SellRequest, source: str = "manual", strategy: str | None = None) -> dict:
     from services.brokers.factory import get_broker  # lazy import — Phase 8 creates this
     broker = get_broker(req.asset_type)
     # Normalize crypto symbol: Binance ticker ("bnb") → CoinGecko ID ("binancecoin")
@@ -159,7 +168,7 @@ def execute_sell(conn: sqlite3.Connection, req: SellRequest) -> dict:
     except (APIError, BinanceAPIException) as e:
         raise _map_broker_error(e)
     try:
-        log_fill_to_sqlite(conn, fill, req.asset_type, "sell")
+        log_fill_to_sqlite(conn, fill, req.asset_type, "sell", source=source, strategy=strategy)
     except Exception as log_err:
         # Order was placed but could not be recorded locally.
         # Raise a 500 with the fill data so callers can surface this.

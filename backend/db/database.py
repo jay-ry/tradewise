@@ -80,6 +80,12 @@ def init_db():
         cols = [r[1] for r in conn.execute("PRAGMA table_info(trades)").fetchall()]
         if "order_id" not in cols:
             conn.execute("ALTER TABLE trades ADD COLUMN order_id TEXT")
+        # Safe migration: add source column (existing rows get 'manual' default)
+        if "source" not in cols:
+            conn.execute("ALTER TABLE trades ADD COLUMN source TEXT DEFAULT 'manual'")
+        # Safe migration: add strategy column for algo trade tagging
+        if "strategy" not in cols:
+            conn.execute("ALTER TABLE trades ADD COLUMN strategy TEXT")
         conn.commit()
     finally:
         conn.close()

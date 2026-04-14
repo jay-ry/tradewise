@@ -27,3 +27,16 @@ def algo_status(db: DBDep):
         "last_action": row["last_action"],
         "last_action_at": row["last_action_at"],
     }
+
+@router.get("/trades")
+def get_algo_trades(db: DBDep):
+    """Return trades placed by the algo engine, newest first."""
+    rows = db.execute(
+        """SELECT id, symbol, asset_type, action,
+                  qty AS quantity, price, total, timestamp, strategy
+           FROM trades
+           WHERE source = 'algo'
+           ORDER BY timestamp DESC
+           LIMIT 200"""
+    ).fetchall()
+    return [dict(r) for r in rows]
