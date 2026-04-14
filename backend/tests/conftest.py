@@ -62,6 +62,13 @@ CREATE TABLE IF NOT EXISTS pl_history (
     realized_pl   REAL    NOT NULL DEFAULT 0.0,
     unrealized_pl REAL    NOT NULL DEFAULT 0.0
 );
+
+CREATE TABLE IF NOT EXISTS algo_config (
+    id              INTEGER PRIMARY KEY DEFAULT 1,
+    enabled         INTEGER NOT NULL DEFAULT 0,
+    last_action     TEXT,
+    last_action_at  TEXT
+);
 """
 
 
@@ -72,6 +79,7 @@ def db():
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(_SCHEMA_SQL)
     conn.execute("INSERT OR IGNORE INTO portfolio (id, cash) VALUES (1, 10000.00)")
+    conn.execute("INSERT OR IGNORE INTO algo_config (id, enabled) VALUES (1, 0)")
     conn.commit()
     yield conn
     conn.close()

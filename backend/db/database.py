@@ -65,6 +65,15 @@ def init_db():
                 unrealized_pl REAL   NOT NULL DEFAULT 0.0
             );
 
+            CREATE TABLE IF NOT EXISTS algo_config (
+                id              INTEGER PRIMARY KEY DEFAULT 1,
+                enabled         INTEGER NOT NULL DEFAULT 0,
+                last_action     TEXT,
+                last_action_at  TEXT
+            );
+
+            INSERT OR IGNORE INTO algo_config (id, enabled) VALUES (1, 0);
+
             INSERT OR IGNORE INTO portfolio (id, cash) VALUES (1, 10000.0);
         """)
         # Safe migration: add order_id column to trades if not present
