@@ -267,3 +267,17 @@ export async function streamMentorResponse(
     onChunk(decoder.decode(value, { stream: true }))
   }
 }
+
+// -- Algo Engine ─────────────────────────────────────────────────────────────
+
+export interface AlgoStatus {
+  enabled: boolean
+  last_action: string | null
+  last_action_at: string | null
+}
+
+export const getAlgoStatus = (): Promise<AlgoStatus> =>
+  apiFetch<AlgoStatus>('/algo/status')
+
+export const toggleAlgo = (): Promise<AlgoStatus> =>
+  apiFetch<AlgoStatus>('/algo/toggle', { method: 'POST' })
