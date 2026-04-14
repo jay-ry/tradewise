@@ -1,5 +1,6 @@
 """Tests for algo engine strategies and tick loop (ALGO-02, ALGO-03)."""
 import pytest
+from unittest.mock import patch, MagicMock
 from services.algo_engine import (
     _sma_signal,
     _rsi,
@@ -96,26 +97,198 @@ def test_grid_updates_levels():
 
 # ── ALGO-03: Engine tick tests ──────────────────────────────────────────────
 
-def test_tick_skipped_when_disabled():
+def test_tick_skipped_when_disabled(db):
     """When enabled=False, tick does not call execute_buy or execute_sell."""
-    pytest.skip("Wave 2: engine loop not yet created")
+    from services.algo_engine import _run_tick
 
-def test_tick_calls_execute_buy():
-    """When a strategy signals buy, tick calls execute_buy with correct params."""
-    pytest.skip("Wave 2: engine loop not yet created")
+    # Ensure engine is disabled (default in fixture is 0)
+    db.execute("UPDATE algo_config SET enabled=0 WHERE id=1")
+    db.commit()
 
-def test_tick_calls_execute_sell():
-    """When a strategy signals sell, tick calls execute_sell with correct params."""
-    pytest.skip("Wave 2: engine loop not yet created")
+    with patch("services.algo_engine.get_connection", return_value=db), \
+         patch("services.algo_engine.get_stock_price") as mock_price, \
+         patch("services.algo_engine.execute_buy") as mock_buy, \
+         patch("services.algo_engine.execute_sell") as mock_sell:
 
-def test_tick_no_signal():
+        _run_tick()
+
+        mock_price.assert_not_called()
+        mock_buy.assert_not_called()
+        mock_sell.assert_not_called()
+
+
+def test_tick_calls_execute_buy(db):
+    """When grid signals buy, tick calls execute_buy with correct BuyRequest."""
+    from services.algo_engine import _run_tick, _price_history
+
+    db.execute("UPDATE algo_config SET enabled=1 WHERE id=1")
+    db.commit()
+
+    # Clear price buffer so grid initializes fresh on first tick
+    _price_history.pop("AAPL", None)
+
+    initial_price = 100.0
+
+    with patch("services.algo_engine.get_connection", return_value=db), \
+         patch("services.algo_engine.get_stock_price", return_value=initial_price), \
+         patch("services.algo_engine.execute_buy") as mock_buy, \
+         patch("services.algo_engine.execute_sell") as mock_sell:
+
+        # First tick: grid initializes, no trade
+        _run_tick()
+        mock_buy.assert_not_called()
+
+    # Second tick: price drops below grid buy level (1% below initial)
+    buy_trigger_price = initial_price * 0.98  # below grid buy at 99.0
+
+    with patch("services.algo_engine.get_connection", return_value=db), \
+         patch("services.algo_engine.get_stock_price", return_value=buy_trigger_price), \
+         patch("services.algo_engine.execute_buy") as mock_buy, \
+         patch("services.algo_engine.execute_sell") as mock_sell:
+
+        mock_buy.return_value = {"fill_price": buy_trigger_price, "order_id": "test-123"}
+        _run_tick()
+
+        mock_buy.assert_called_once()
+        call_args = mock_buy.call_args
+        # First arg is conn, second is BuyRequest
+        req = call_args[0][1]
+        assert req.symbol == "AAPL"
+        assert req.asset_type == "stocks"
+        assert req.quantity > 0
+        mock_sell.assert_not_called()
+
+
+def test_tick_calls_execute_sell(db):
+    """When grid signals sell, tick calls execute_sell with correct SellRequest."""
+    from services.algo_engine import _run_tick, _price_history
+
+    db.execute("UPDATE algo_config SET enabled=1 WHERE id=1")
+    # Add a holding so sell has something to sell
+    db.execute(
+        "INSERT OR IGNORE INTO holdings (symbol, asset_type, qty, avg_cost) VALUES ('AAPL', 'stocks', 10.0, 100.0)"
+    )
+    db.commit()
+
+    _price_history.pop("AAPL", None)
+
+    initial_price = 100.0
+
+    with patch("services.algo_engine.get_connection", return_value=db), \
+         patch("services.algo_engine.get_stock_price", return_value=initial_price), \
+         patch("services.algo_engine.execute_buy") as mock_buy, \
+         patch("services.algo_engine.execute_sell") as mock_sell:
+
+        # First tick: grid initializes, no trade
+        _run_tick()
+
+    sell_trigger_price = initial_price * 1.02  # above grid sell at 101.0
+
+    with patch("services.algo_engine.get_connection", return_value=db), \
+         patch("services.algo_engine.get_stock_price", return_value=sell_trigger_price), \
+         patch("services.algo_engine.execute_buy") as mock_buy, \
+         patch("services.algo_engine.execute_sell") as mock_sell:
+
+        mock_sell.return_value = {"fill_price": sell_trigger_price, "order_id": "test-456"}
+        _run_tick()
+
+        mock_sell.assert_called_once()
+        call_args = mock_sell.call_args
+        req = call_args[0][1]
+        assert req.symbol == "AAPL"
+        assert req.asset_type == "stocks"
+        assert req.quantity > 0
+        mock_buy.assert_not_called()
+
+
+def test_tick_no_signal(db):
     """When no strategy signals, tick does not place any trade."""
-    pytest.skip("Wave 2: engine loop not yet created")
+    from services.algo_engine import _run_tick, _price_history
 
-def test_tick_first_signal_wins():
-    """OR logic: first strategy to signal wins, no double trades per tick."""
-    pytest.skip("Wave 2: engine loop not yet created")
+    db.execute("UPDATE algo_config SET enabled=1 WHERE id=1")
+    db.commit()
 
-def test_tick_exception_does_not_crash():
-    """If execute_buy raises, the tick catches the exception and continues."""
-    pytest.skip("Wave 2: engine loop not yet created")
+    _price_history.pop("AAPL", None)
+
+    # Initialize grid at 100.0
+    with patch("services.algo_engine.get_connection", return_value=db), \
+         patch("services.algo_engine.get_stock_price", return_value=100.0), \
+         patch("services.algo_engine.execute_buy") as mock_buy, \
+         patch("services.algo_engine.execute_sell") as mock_sell:
+        _run_tick()
+
+    # Price stays flat — no crossover, RSI neutral, grid not triggered
+    with patch("services.algo_engine.get_connection", return_value=db), \
+         patch("services.algo_engine.get_stock_price", return_value=100.0), \
+         patch("services.algo_engine.execute_buy") as mock_buy, \
+         patch("services.algo_engine.execute_sell") as mock_sell:
+
+        _run_tick()
+
+        mock_buy.assert_not_called()
+        mock_sell.assert_not_called()
+
+
+def test_tick_first_signal_wins(db):
+    """OR logic: first strategy to signal wins; execute_buy called exactly once."""
+    from services.algo_engine import _run_tick, _price_history, GridState
+    import services.algo_engine as engine_mod
+
+    db.execute("UPDATE algo_config SET enabled=1 WHERE id=1")
+    db.commit()
+
+    _price_history.pop("AAPL", None)
+
+    # Build enough price history for SMA to fire (51 prices) but also set grid to fire
+    # SMA buy: 50 prices @ 100.0 + spike to 120.0
+    sma_buy_prices = [100.0] * 50 + [120.0]
+    buf = _get_or_create_buffer("AAPL", maxlen=51)
+    buf.clear()
+    for p in sma_buy_prices:
+        buf.append(p)
+
+    # Reset grid so it initializes fresh this tick (will return None — grid won't win)
+    engine_mod._grid = GridState(interval_pct=0.01)
+
+    with patch("services.algo_engine.get_connection", return_value=db), \
+         patch("services.algo_engine.get_stock_price", return_value=120.0), \
+         patch("services.algo_engine.execute_buy") as mock_buy, \
+         patch("services.algo_engine.execute_sell") as mock_sell:
+
+        mock_buy.return_value = {"fill_price": 120.0, "order_id": "test-789"}
+        _run_tick()
+
+        # SMA fired — execute_buy called exactly once (not twice)
+        assert mock_buy.call_count == 1
+        mock_sell.assert_not_called()
+
+
+def test_tick_exception_does_not_crash(db):
+    """If execute_buy raises, _run_tick catches the exception and does not propagate."""
+    from services.algo_engine import _run_tick, _price_history
+
+    db.execute("UPDATE algo_config SET enabled=1 WHERE id=1")
+    db.commit()
+
+    _price_history.pop("AAPL", None)
+
+    # Initialize grid
+    with patch("services.algo_engine.get_connection", return_value=db), \
+         patch("services.algo_engine.get_stock_price", return_value=100.0), \
+         patch("services.algo_engine.execute_buy"), \
+         patch("services.algo_engine.execute_sell"):
+        _run_tick()
+
+    # Trigger buy signal, but execute_buy raises
+    buy_trigger_price = 98.0
+
+    with patch("services.algo_engine.get_connection", return_value=db), \
+         patch("services.algo_engine.get_stock_price", return_value=buy_trigger_price), \
+         patch("services.algo_engine.execute_buy", side_effect=Exception("broker down")), \
+         patch("services.algo_engine.execute_sell"):
+
+        # Must not raise — engine catches all exceptions
+        try:
+            _run_tick()
+        except Exception:
+            pytest.fail("_run_tick() propagated an exception — it must not crash")
