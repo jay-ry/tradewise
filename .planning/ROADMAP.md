@@ -21,7 +21,7 @@ Build a paper trading simulator for Stocks and Crypto backed by live market data
 - [ ] **Phase 9: Trade Execution via External APIs** - Orders routed to Alpaca Paper / Binance Testnet
 - [ ] **Phase 10: Portfolio Sync from Broker APIs** - GET /portfolio reads live broker state
 - [ ] **Phase 11: Config, Switching & Frontend Update** - TRADING_MODE env var + frontend payload update
-- [ ] **Phase 12: Algorithmic Trading Engine** - Auto-trading strategies with on/off toggle and strategy selector in UI
+- [x] **Phase 12: Algorithmic Trading Engine** - Auto-trading strategies with on/off toggle and strategy selector in UI (completed 2026-04-14)
 
 ## Phase Details
 
@@ -214,12 +214,13 @@ Plans:
   3. When enabled, the algo engine polls market prices on a configurable interval and places trades automatically via the existing trade execution service
   4. UI shows algo engine status (on/off), active strategy name, and last action taken by the engine
   5. Toggling off immediately halts future auto-trades (no in-flight orders leak)
-**Plans**: 4 plans
+**Plans**: 5 plans
 Plans:
-- [ ] 12-01-PLAN.md — DB schema (algo_config table) + /algo/toggle + /algo/status endpoints + Wave 0 test scaffold
-- [ ] 12-02-PLAN.md — TDD: SMA crossover + RSI threshold + Grid trading strategy implementations
-- [ ] 12-03-PLAN.md — TDD: Engine tick loop + lifespan registration + trade execution wiring
-- [ ] 12-04-PLAN.md — Frontend: AlgoPanel component (status display + toggle) + dashboard wiring + human verify
+- [x] 12-01-PLAN.md — DB schema (algo_config table) + /algo/toggle + /algo/status endpoints + Wave 0 test scaffold
+- [x] 12-02-PLAN.md — TDD: SMA crossover + RSI threshold + Grid trading strategy implementations
+- [x] 12-03-PLAN.md — TDD: Engine tick loop + lifespan registration + trade execution wiring
+- [x] 12-04-PLAN.md — Frontend: AlgoPanel component (status display + toggle) + dashboard wiring + human verify
+- [ ] 12-05-PLAN.md — Dashboard tab redesign: Portfolio Overview / Holdings / Algo Trades + source/strategy columns + GET /algo/trades endpoint
 
 ## Progress
 
@@ -236,4 +237,4 @@ Plans:
 | 9. Trade Execution via External APIs | 0/3 | Planned | - |
 | 10. Portfolio Sync from Broker APIs | 0/3 | Planned | - |
 | 11. Config, Switching & Frontend Update | 0/3 | Planned | - |
-| 12. Algorithmic Trading Engine | 0/4 | Planned | - |
+| 12. Algorithmic Trading Engine | 4/5 | In Progress | - |
