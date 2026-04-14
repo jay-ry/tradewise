@@ -29,6 +29,12 @@ export function AlgoPanel() {
     try {
       const data = await getAlgoStatus()
       setStatus(data)
+      // Sync timer with actual engine state: start if running and no timer yet, clear if stopped
+      setStartedAt(prev => {
+        if (data.enabled && prev === null) return Date.now()
+        if (!data.enabled) return null
+        return prev
+      })
     } catch {
       // Backend may be down — leave status as-is
     }
@@ -45,11 +51,7 @@ export function AlgoPanel() {
     setLoading(true)
     try {
       await toggleAlgo()
-      await fetchStatus()
-      setStartedAt(prev => {
-        // If we were stopped (no timer), start it; if running, clear it
-        return prev === null ? Date.now() : null
-      })
+      await fetchStatus() // fetchStatus now updates startedAt based on real enabled state
     } catch {
       await fetchStatus()
     } finally {
