@@ -5,7 +5,6 @@ import {
   getPortfolio,
   getStocks,
   getCrypto,
-  getTradeHistory,
   streamMentorResponse,
   DEFAULT_STOCKS,
   DEFAULT_CRYPTO,
@@ -14,7 +13,6 @@ import {
   type CryptoQuote,
   type TradeTrigger,
   type MentorRequest,
-  type Trade,
 } from '@/lib/api';
 import { usePriceStream } from '@/hooks/usePriceStream';
 import StatCards from '@/components/StatCards';
@@ -25,9 +23,10 @@ import type { MarketAsset, TradeCompleteDetail } from '@/components/TradePanel';
 import { AIBubble } from '@/components/AIBubble';
 import { ModeToggle } from '@/components/ModeToggle';
 import { ResetPortfolioButton } from '@/components/ResetPortfolioButton';
-import HoldingsList from '@/components/HoldingsList';
-import TradeHistory from '@/components/TradeHistory';
 import { AlgoPanel } from '@/components/AlgoPanel';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import HoldingsTable from '@/components/HoldingsTable';
+import AlgoTradesTable from '@/components/AlgoTradesTable';
 
 export default function DashboardPage() {
   // ── AI mentor state ──────────────────────────────────────────────────────────
@@ -40,8 +39,6 @@ export default function DashboardPage() {
   const [portfolio, setPortfolio] = useState<PortfolioResponse | null>(null);
   const [stocks, setStocks] = useState<StockQuote[]>([]);
   const [crypto, setCrypto] = useState<CryptoQuote[]>([]);
-  const [trades, setTrades] = useState<Trade[]>([]);
-  const [tradesLoading, setTradesLoading] = useState(true);
 
   // ── Load all data — extracted so it can be called on mount AND after reset ───
   const loadAllData = useCallback(async () => {
@@ -54,11 +51,6 @@ export default function DashboardPage() {
     getPortfolio()
       .then(setPortfolio)
       .catch((err: unknown) => { console.error('Portfolio fetch failed:', err); });
-    setTradesLoading(true);
-    getTradeHistory()
-      .then(setTrades)
-      .catch((err: unknown) => { console.error('Trade history fetch failed:', err); })
-      .finally(() => setTradesLoading(false));
   }, []);
 
   // ── Load all data on mount ───────────────────────────────────────────────────
@@ -242,47 +234,68 @@ export default function DashboardPage() {
             </div>
           </header>
 
-          {/* Portfolio stats — StatCards owns its internal grid-cols-2/lg:grid-cols-4 layout */}
+          {/* Portfolio stats */}
           <section>
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Portfolio Overview</p>
             <StatCards lastTradeAt={lastTradeAt} />
           </section>
 
-          {/* Charts and trade panel */}
+          {/* Markets */}
           <section>
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Markets</p>
-            <div className="flex flex-col gap-4">
-              <StocksCryptoTabs
-                lastTradeAt={lastTradeAt}
-                stockPrices={stocks}
-                cryptoPrices={crypto}
-                onRefresh={() => {
-                  getStocks(DEFAULT_STOCKS).then(setStocks).catch(() => {});
-                  getCrypto(DEFAULT_CRYPTO).then(setCrypto).catch(() => {});
-                  setLastTradeAt(Date.now());
-                }}
-              />
-              <div className="rounded-xl border border-border bg-card p-4">
-                <PLChartContainer lastTradeAt={lastTradeAt} liveTotalPl={liveTotalPl} />
-              </div>
-              <div className="rounded-xl border border-border bg-card p-4">
-                <TradePanel
-                  marketData={tradePanelMarketData}
-                  onTradeSuccess={handleTradeSuccess}
-                  onTradeComplete={handleTradeComplete}
-                  holdings={portfolio?.holdings}
-                />
-              </div>
-              <div className="rounded-xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Holdings</p>
-                <HoldingsList holdings={portfolio?.holdings ?? []} isLoading={portfolio === null} />
-              </div>
-              <div className="rounded-xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Trade History</p>
-                <TradeHistory trades={trades} isLoading={tradesLoading} />
-              </div>
-            </div>
+            <StocksCryptoTabs
+              lastTradeAt={lastTradeAt}
+              stockPrices={stocks}
+              cryptoPrices={crypto}
+              onRefresh={() => {
+                getStocks(DEFAULT_STOCKS).then(setStocks).catch(() => {});
+                getCrypto(DEFAULT_CRYPTO).then(setCrypto).catch(() => {});
+                setLastTradeAt(Date.now());
+              }}
+            />
           </section>
+
+          {/* Three-tab content area */}
+          <Tabs defaultValue="overview" className="w-full">
+            <TabsList className="mb-4">
+              <TabsTrigger value="overview">Portfolio Overview</TabsTrigger>
+              <TabsTrigger value="holdings">Holdings</TabsTrigger>
+              <TabsTrigger value="algo">Algo Trades</TabsTrigger>
+            </TabsList>
+
+            {/* Tab 1: Portfolio Overview — PL chart + trade panel */}
+            <TabsContent value="overview">
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <PLChartContainer lastTradeAt={lastTradeAt} liveTotalPl={liveTotalPl} />
+                </div>
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <TradePanel
+                    marketData={tradePanelMarketData}
+                    onTradeSuccess={handleTradeSuccess}
+                    onTradeComplete={handleTradeComplete}
+                    holdings={portfolio?.holdings}
+                  />
+                </div>
+              </div>
+            </TabsContent>
+
+            {/* Tab 2: Holdings — table of current positions */}
+            <TabsContent value="holdings">
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-4">Current Positions</p>
+                <HoldingsTable holdings={portfolio?.holdings ?? []} isLoading={portfolio === null} />
+              </div>
+            </TabsContent>
+
+            {/* Tab 3: Algo Trades — auto-refreshing table */}
+            <TabsContent value="algo">
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-4">Algo Engine Trades</p>
+                <AlgoTradesTable />
+              </div>
+            </TabsContent>
+          </Tabs>
         </div>
 
         {/* ── AI Sidebar — stacks below on mobile, sticky on laptop ───────────── */}
