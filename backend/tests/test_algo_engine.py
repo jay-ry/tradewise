@@ -143,18 +143,21 @@ def test_tick_skipped_when_disabled(db):
 
 def test_tick_calls_execute_buy(db):
     """When grid signals buy, tick calls execute_buy with correct BuyRequest."""
+    import services.algo_engine as engine_mod
     from services.algo_engine import _run_tick, _price_history
 
     db.execute("UPDATE algo_config SET enabled=1 WHERE id=1")
     db.commit()
 
-    # Clear price buffer so grid initializes fresh on first tick
+    # Clear price buffer and reset grid so state from prior tests doesn't interfere
     _price_history.pop("AAPL", None)
+    engine_mod._grid = engine_mod.GridState(interval_pct=0.01)
 
     initial_price = 100.0
 
     with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=initial_price), \
+         patch("services.algo_engine._get_buying_power", return_value=10_000.0), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
 
@@ -167,6 +170,7 @@ def test_tick_calls_execute_buy(db):
 
     with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=buy_trigger_price), \
+         patch("services.algo_engine._get_buying_power", return_value=10_000.0), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
 
@@ -185,6 +189,7 @@ def test_tick_calls_execute_buy(db):
 
 def test_tick_calls_execute_sell(db):
     """When grid signals sell, tick calls execute_sell with correct SellRequest."""
+    import services.algo_engine as engine_mod
     from services.algo_engine import _run_tick, _price_history
 
     db.execute("UPDATE algo_config SET enabled=1 WHERE id=1")
@@ -195,11 +200,13 @@ def test_tick_calls_execute_sell(db):
     db.commit()
 
     _price_history.pop("AAPL", None)
+    engine_mod._grid = engine_mod.GridState(interval_pct=0.01)
 
     initial_price = 100.0
 
     with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=initial_price), \
+         patch("services.algo_engine._get_buying_power", return_value=10_000.0), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
 
@@ -210,6 +217,7 @@ def test_tick_calls_execute_sell(db):
 
     with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=sell_trigger_price), \
+         patch("services.algo_engine._get_buying_power", return_value=10_000.0), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
 
@@ -227,16 +235,19 @@ def test_tick_calls_execute_sell(db):
 
 def test_tick_no_signal(db):
     """When no strategy signals, tick does not place any trade."""
+    import services.algo_engine as engine_mod
     from services.algo_engine import _run_tick, _price_history
 
     db.execute("UPDATE algo_config SET enabled=1 WHERE id=1")
     db.commit()
 
     _price_history.pop("AAPL", None)
+    engine_mod._grid = engine_mod.GridState(interval_pct=0.01)
 
     # Initialize grid at 100.0
     with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=100.0), \
+         patch("services.algo_engine._get_buying_power", return_value=10_000.0), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
         _run_tick()
@@ -244,6 +255,7 @@ def test_tick_no_signal(db):
     # Price stays flat — no crossover, RSI neutral, grid not triggered
     with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=100.0), \
+         patch("services.algo_engine._get_buying_power", return_value=10_000.0), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
 
@@ -276,6 +288,7 @@ def test_tick_first_signal_wins(db):
 
     with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=120.0), \
+         patch("services.algo_engine._get_buying_power", return_value=10_000.0), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
 
@@ -289,16 +302,19 @@ def test_tick_first_signal_wins(db):
 
 def test_tick_exception_does_not_crash(db):
     """If execute_buy raises, _run_tick catches the exception and does not propagate."""
+    import services.algo_engine as engine_mod
     from services.algo_engine import _run_tick, _price_history
 
     db.execute("UPDATE algo_config SET enabled=1 WHERE id=1")
     db.commit()
 
     _price_history.pop("AAPL", None)
+    engine_mod._grid = engine_mod.GridState(interval_pct=0.01)
 
     # Initialize grid
     with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=100.0), \
+         patch("services.algo_engine._get_buying_power", return_value=10_000.0), \
          patch("services.algo_engine.execute_buy"), \
          patch("services.algo_engine.execute_sell"):
         _run_tick()
@@ -308,6 +324,7 @@ def test_tick_exception_does_not_crash(db):
 
     with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=buy_trigger_price), \
+         patch("services.algo_engine._get_buying_power", return_value=10_000.0), \
          patch("services.algo_engine.execute_buy", side_effect=Exception("broker down")), \
          patch("services.algo_engine.execute_sell"):
 

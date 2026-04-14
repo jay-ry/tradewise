@@ -146,6 +146,16 @@ _grid = GridState(interval_pct=0.01)
 
 
 # ---------------------------------------------------------------------------
+# Broker buying power (isolated for testability)
+# ---------------------------------------------------------------------------
+
+def _get_buying_power(asset_type: str) -> float:
+    """Return available buying power from broker. Isolated for test patching."""
+    from services.brokers.factory import get_broker
+    return float(get_broker(asset_type).get_portfolio().buying_power)
+
+
+# ---------------------------------------------------------------------------
 # Engine tick (synchronous helper — called via asyncio.to_thread)
 # ---------------------------------------------------------------------------
 
@@ -199,12 +209,13 @@ def _run_tick() -> None:
             return  # No strategy signaled — skip (T-12-06: one-trade-per-tick)
 
         # Calculate trade quantity: 10% of available cash (T-12-07: _MIN_QTY guard)
-        cash_row = conn.execute(
-            "SELECT cash FROM portfolio WHERE id=1"
-        ).fetchone()
-        cash = cash_row["cash"] if cash_row else 0.0
+        try:
+            cash = _get_buying_power(_ASSET_TYPE)
+        except Exception as e:
+            logger.warning("Algo engine could not fetch buying power: %s", e)
+            return
 
-        action_desc: str
+        action_desc: str = ""
 
         if signal == "buy":
             qty = (cash * _TRADE_SIZE_PCT) / price
