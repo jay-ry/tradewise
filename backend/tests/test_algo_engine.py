@@ -97,6 +97,30 @@ def test_grid_updates_levels():
 
 # ── ALGO-03: Engine tick tests ──────────────────────────────────────────────
 
+class _NoCloseConn:
+    """Proxy for sqlite3.Connection that makes close() a no-op.
+
+    _run_tick calls conn.close() in its finally block. When tests pass the db
+    fixture connection directly, that close would invalidate it for the next
+    tick call. This proxy forwards all attribute access to the real connection
+    but silently ignores close().
+    """
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def close(self):
+        pass  # no-op — keep fixture connection alive across ticks
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+
+def _no_close_conn(db):
+    """Wrap db in a proxy so _run_tick's finally conn.close() is a no-op."""
+    return _NoCloseConn(db)
+
+
 def test_tick_skipped_when_disabled(db):
     """When enabled=False, tick does not call execute_buy or execute_sell."""
     from services.algo_engine import _run_tick
@@ -105,7 +129,7 @@ def test_tick_skipped_when_disabled(db):
     db.execute("UPDATE algo_config SET enabled=0 WHERE id=1")
     db.commit()
 
-    with patch("services.algo_engine.get_connection", return_value=db), \
+    with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price") as mock_price, \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
@@ -129,7 +153,7 @@ def test_tick_calls_execute_buy(db):
 
     initial_price = 100.0
 
-    with patch("services.algo_engine.get_connection", return_value=db), \
+    with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=initial_price), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
@@ -141,7 +165,7 @@ def test_tick_calls_execute_buy(db):
     # Second tick: price drops below grid buy level (1% below initial)
     buy_trigger_price = initial_price * 0.98  # below grid buy at 99.0
 
-    with patch("services.algo_engine.get_connection", return_value=db), \
+    with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=buy_trigger_price), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
@@ -174,7 +198,7 @@ def test_tick_calls_execute_sell(db):
 
     initial_price = 100.0
 
-    with patch("services.algo_engine.get_connection", return_value=db), \
+    with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=initial_price), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
@@ -184,7 +208,7 @@ def test_tick_calls_execute_sell(db):
 
     sell_trigger_price = initial_price * 1.02  # above grid sell at 101.0
 
-    with patch("services.algo_engine.get_connection", return_value=db), \
+    with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=sell_trigger_price), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
@@ -211,14 +235,14 @@ def test_tick_no_signal(db):
     _price_history.pop("AAPL", None)
 
     # Initialize grid at 100.0
-    with patch("services.algo_engine.get_connection", return_value=db), \
+    with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=100.0), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
         _run_tick()
 
     # Price stays flat — no crossover, RSI neutral, grid not triggered
-    with patch("services.algo_engine.get_connection", return_value=db), \
+    with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=100.0), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
@@ -239,18 +263,18 @@ def test_tick_first_signal_wins(db):
 
     _price_history.pop("AAPL", None)
 
-    # Build enough price history for SMA to fire (51 prices) but also set grid to fire
-    # SMA buy: 50 prices @ 100.0 + spike to 120.0
-    sma_buy_prices = [100.0] * 50 + [120.0]
+    # Pre-fill buffer with 50 prices at 100.0. _run_tick will append 120.0 as the 51st
+    # entry, producing the crossover: short_prev=100, long_prev=100, short_now>long_now.
+    # Grid is reset so it initializes fresh this tick (returns None — won't compete).
     buf = _get_or_create_buffer("AAPL", maxlen=51)
     buf.clear()
-    for p in sma_buy_prices:
-        buf.append(p)
+    for _ in range(50):
+        buf.append(100.0)
 
     # Reset grid so it initializes fresh this tick (will return None — grid won't win)
     engine_mod._grid = GridState(interval_pct=0.01)
 
-    with patch("services.algo_engine.get_connection", return_value=db), \
+    with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=120.0), \
          patch("services.algo_engine.execute_buy") as mock_buy, \
          patch("services.algo_engine.execute_sell") as mock_sell:
@@ -273,7 +297,7 @@ def test_tick_exception_does_not_crash(db):
     _price_history.pop("AAPL", None)
 
     # Initialize grid
-    with patch("services.algo_engine.get_connection", return_value=db), \
+    with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=100.0), \
          patch("services.algo_engine.execute_buy"), \
          patch("services.algo_engine.execute_sell"):
@@ -282,7 +306,7 @@ def test_tick_exception_does_not_crash(db):
     # Trigger buy signal, but execute_buy raises
     buy_trigger_price = 98.0
 
-    with patch("services.algo_engine.get_connection", return_value=db), \
+    with patch("services.algo_engine.get_connection", return_value=_no_close_conn(db)), \
          patch("services.algo_engine.get_stock_price", return_value=buy_trigger_price), \
          patch("services.algo_engine.execute_buy", side_effect=Exception("broker down")), \
          patch("services.algo_engine.execute_sell"):

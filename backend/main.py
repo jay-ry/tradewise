@@ -13,6 +13,7 @@ from db.database import init_db
 from routers import portfolio, market, trades as trades_router, ai
 from routers import algo as algo_router
 from routers.ws import router as ws_router, price_broadcaster
+from services.algo_engine import algo_engine_loop
 
 ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
 
@@ -43,15 +44,17 @@ def _validate_trading_config() -> None:
 async def lifespan(app: FastAPI):
     _validate_trading_config()   # fails loudly before init_db if config is invalid
     init_db()
-    task = asyncio.create_task(price_broadcaster())
+    price_task = asyncio.create_task(price_broadcaster())
+    algo_task = asyncio.create_task(algo_engine_loop())
     try:
         yield
     finally:
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
+        for t in (price_task, algo_task):
+            t.cancel()
+            try:
+                await t
+            except asyncio.CancelledError:
+                pass
 
 app = FastAPI(title="TradeWise API", lifespan=lifespan)
 
