@@ -3,9 +3,27 @@
 import { useEffect, useState, useCallback } from 'react'
 import { getAlgoStatus, toggleAlgo, type AlgoStatus } from '@/lib/api'
 
+function useElapsed(startedAt: number | null) {
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    if (!startedAt) { setElapsed(0); return }
+    const id = setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000)
+    return () => clearInterval(id)
+  }, [startedAt])
+  if (!startedAt) return null
+  const h = Math.floor(elapsed / 3600)
+  const m = Math.floor((elapsed % 3600) / 60)
+  const s = elapsed % 60
+  return h > 0
+    ? `${h}h ${m}m ${s}s`
+    : m > 0 ? `${m}m ${s}s` : `${s}s`
+}
+
 export function AlgoPanel() {
   const [status, setStatus] = useState<AlgoStatus | null>(null)
   const [loading, setLoading] = useState(false)
+  const [startedAt, setStartedAt] = useState<number | null>(null)
+  const elapsed = useElapsed(startedAt)
 
   const fetchStatus = useCallback(async () => {
     try {
@@ -28,8 +46,11 @@ export function AlgoPanel() {
     try {
       await toggleAlgo()
       await fetchStatus()
+      setStartedAt(prev => {
+        // If we were stopped (no timer), start it; if running, clear it
+        return prev === null ? Date.now() : null
+      })
     } catch {
-      // Toggle failed — refetch to show actual state
       await fetchStatus()
     } finally {
       setLoading(false)
@@ -67,6 +88,11 @@ export function AlgoPanel() {
         <span className="text-sm text-muted-foreground">
           {enabled ? 'Running' : 'Stopped'}
         </span>
+        {elapsed && (
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+            {elapsed}
+          </span>
+        )}
       </div>
 
       {status?.last_action && (
