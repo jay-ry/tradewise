@@ -14,19 +14,22 @@ from services.algo_engine import (
 
 def test_sma_signal():
     """SMA crossover returns buy when short crosses above long."""
-    # 40 prices at 100.0, then 11 prices at 102.0
-    # short_w=10: short_now = 102.0, short_prev = avg of [100.0]*1 + [102.0]*9 = 101.8
-    # long_w=50: long_now = avg of [100.0]*40 + [102.0]*11 > long_prev
-    prices = [100.0] * 40 + [102.0] * 11  # 51 prices total
+    # 50 prices at 100.0 (short == long), then 1 spike to 120.0
+    # short_prev=100, long_prev=100 (equal, so short_prev <= long_prev)
+    # short_now=(9*100+120)/10=102, long_now=(49*100+120)/50=100.4
+    # short_now > long_now → crossover buy
+    prices = [100.0] * 50 + [120.0]  # 51 prices total
     result = _sma_signal(prices, short_w=10, long_w=50)
     assert result == "buy"
 
 
 def test_sma_signal_sell():
     """SMA crossover returns sell when short crosses below long."""
-    # 40 prices at 102.0, then 11 prices at 100.0
-    # short MA has dropped below long MA
-    prices = [102.0] * 40 + [100.0] * 11  # 51 prices total
+    # 50 prices at 100.0 (short == long), then 1 drop to 80.0
+    # short_prev=100, long_prev=100 (equal, so short_prev >= long_prev)
+    # short_now=(9*100+80)/10=98, long_now=(49*100+80)/50=99.6
+    # short_now < long_now → crossover sell
+    prices = [100.0] * 50 + [80.0]  # 51 prices total
     result = _sma_signal(prices, short_w=10, long_w=50)
     assert result == "sell"
 
