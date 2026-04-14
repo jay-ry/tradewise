@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from db.database import init_db
 from routers import portfolio, market, trades as trades_router, ai
+from routers import algo as algo_router
 from routers.ws import router as ws_router, price_broadcaster
 
 ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
@@ -67,6 +68,7 @@ app.include_router(market.router)
 app.include_router(trades_router.router, prefix="/trades", tags=["trades"])
 app.include_router(ai.router)
 app.include_router(ws_router)
+app.include_router(algo_router.router)
 
 @app.get("/")
 def root():
