@@ -16,6 +16,9 @@ frontend/*.tsbuildinfo
 frontend/next-env.d.ts
 
 # ── Misc ──────────────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
 .DS_Store
 *.pem
 npm-debug.log*
